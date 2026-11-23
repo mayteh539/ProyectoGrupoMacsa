@@ -12,6 +12,9 @@ class Equipo {
     this.modelo,
     this.serie,
     this.fechaIngreso,
+    this.idEmpleadoResponsable,
+    this.empleadoResponsable,
+    this.areaCentroCostoResponsable,
   });
 
   final int idEquipo;
@@ -26,11 +29,33 @@ class Equipo {
   final String estadoOperativo;
   final bool activo;
   final String? fechaIngreso;
+  final int? idEmpleadoResponsable;
+  final String? empleadoResponsable;
+  final String? areaCentroCostoResponsable;
 
   String get descripcionTecnica {
-    final partes = [marca, modelo].whereType<String>().where((p) => p.isNotEmpty);
+    final partes = [
+      marca,
+      modelo,
+    ].whereType<String>().where((p) => p.isNotEmpty);
     return partes.isEmpty ? categoria : partes.join(' ');
   }
+}
+
+class EquipoHistorial {
+  const EquipoHistorial({
+    required this.idTicket,
+    required this.codigoTicket,
+    required this.asunto,
+    required this.estado,
+    required this.fechaCreacion,
+  });
+
+  final int idTicket;
+  final String codigoTicket;
+  final String asunto;
+  final String estado;
+  final String fechaCreacion;
 }
 
 class Departamento {
@@ -39,10 +64,12 @@ class Departamento {
     required this.nombreDepartamento,
     required this.activo,
     this.ubicacionPlanta,
+    this.esAdministracion = false,
   });
 
   final int idDepartamento;
   final String nombreDepartamento;
   final String? ubicacionPlanta;
   final bool activo;
+  final bool esAdministracion;
 }

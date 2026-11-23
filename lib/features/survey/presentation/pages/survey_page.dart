@@ -31,7 +31,9 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
   Future<void> _enviar() async {
     setState(() => _enviando = true);
     try {
-      await ref.read(surveyActionsProvider).submit(
+      await ref
+          .read(surveyActionsProvider)
+          .submit(
             idTicket: widget.idTicket,
             solucionoProblema: _solucionoProblema,
             nivelSatisfaccion: _nivelSatisfaccion,
@@ -81,13 +83,19 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
                             Row(
                               children: [
                                 CircleAvatar(
-                                  backgroundColor: AppTheme.seed.withValues(alpha: 0.12),
-                                  child: const Icon(Icons.support_agent_rounded, color: AppTheme.seed),
+                                  backgroundColor: AppTheme.seed.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  child: const Icon(
+                                    Icons.support_agent_rounded,
+                                    color: AppTheme.seed,
+                                  ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         'Ticket ${ticket.folio}',
@@ -130,7 +138,8 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
                               icon: Icons.check_circle_outline_rounded,
                               selected: _solucionoProblema,
                               color: const Color(0xFF2E7D32),
-                              onTap: () => setState(() => _solucionoProblema = true),
+                              onTap: () =>
+                                  setState(() => _solucionoProblema = true),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -140,7 +149,8 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
                               icon: Icons.cancel_outlined,
                               selected: !_solucionoProblema,
                               color: const Color(0xFFC62828),
-                              onTap: () => setState(() => _solucionoProblema = false),
+                              onTap: () =>
+                                  setState(() => _solucionoProblema = false),
                             ),
                           ),
                         ],
@@ -158,11 +168,14 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
                               final value = index + 1;
                               final selected = value <= _nivelSatisfaccion;
                               return IconButton(
-                                onPressed: () => setState(() => _nivelSatisfaccion = value),
+                                onPressed: () =>
+                                    setState(() => _nivelSatisfaccion = value),
                                 iconSize: 40,
                                 tooltip: '$value de 5',
                                 icon: Icon(
-                                  selected ? Icons.star_rounded : Icons.star_border_rounded,
+                                  selected
+                                      ? Icons.star_rounded
+                                      : Icons.star_border_rounded,
                                   color: selected
                                       ? const Color(0xFFF9A825)
                                       : colorScheme.outlineVariant,
@@ -205,11 +218,17 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.send_rounded),
-                      label: Text(_enviando ? 'Enviando...' : 'Enviar encuesta y cerrar ticket'),
+                      label: Text(
+                        _enviando
+                            ? 'Enviando...'
+                            : 'Enviar encuesta y cerrar ticket',
+                      ),
                     ),
                     const SizedBox(height: 12),
                     TextButton(
-                      onPressed: _enviando ? null : () => Navigator.of(context).pop(false),
+                      onPressed: _enviando
+                          ? null
+                          : () => Navigator.of(context).pop(false),
                       child: const Text('Responder mas tarde'),
                     ),
                   ],
@@ -266,13 +285,19 @@ class _OptionTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           color: selected ? color.withValues(alpha: 0.10) : null,
           border: Border.all(
-            color: selected ? color : Theme.of(context).colorScheme.outlineVariant,
+            color: selected
+                ? color
+                : Theme.of(context).colorScheme.outlineVariant,
             width: selected ? 2 : 1,
           ),
         ),
         child: Column(
           children: [
-            Icon(icon, color: selected ? color : Theme.of(context).colorScheme.outline, size: 28),
+            Icon(
+              icon,
+              color: selected ? color : Theme.of(context).colorScheme.outline,
+              size: 28,
+            ),
             const SizedBox(height: 8),
             Text(
               label,

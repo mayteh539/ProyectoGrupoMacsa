@@ -1,13 +1,17 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/models/ticket_catalog.dart';
 import '../../../../core/models/upload_file.dart';
+import '../../../../core/providers/catalogs_provider.dart';
+import '../../../../core/services/photo_picker_service.dart';
 import '../../../../core/widgets/app_widgets.dart';
+import '../../../assets/domain/entities/equipo.dart';
 import '../../../assets/presentation/providers/assets_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../notifications/presentation/widgets/notifications_bell.dart';
 import '../providers/tickets_provider.dart';
+import '../widgets/system_activity_banner.dart';
 
 class CreateTicketPage extends ConsumerStatefulWidget {
   const CreateTicketPage({super.key});
@@ -21,47 +25,108 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
   final _asuntoController = TextEditingController();
   final _descripcionController = TextEditingController();
   final _comoOcurrioController = TextEditingController();
-  final _picker = ImagePicker();
+  final _photoPicker = PhotoPickerService();
+
+  final _equipoController = TextEditingController();
+  final _equipoFocusNode = FocusNode();
+  final _equipoFieldKey = GlobalKey<FormFieldState<Equipo>>();
 
   int? _idEquipo;
+  Equipo? _equipoSeleccionado;
   int? _idCategoria;
-  String _prioridad = 'MEDIA';
+  String? _prioridad;
   UploadFile? _imagen;
   String? _imagenNombre;
   bool _enviando = false;
 
-  static const _prioridades = <String, String>{
-    'BAJA': 'Baja',
-    'MEDIA': 'Media',
-    'ALTA': 'Alta',
-    'CRITICA': 'Critica',
-  };
+  String? _selectedPrioridad() {
+    final catalog = ref.read(ticketCatalogProvider).value;
+    final opciones = catalog?.activePrioridades ?? const <CatalogOption>[];
+    if (_prioridad != null && opciones.any((item) => item.clave == _prioridad)) {
+      return _prioridad;
+    }
+    return catalog?.clavePrioridadPredeterminada;
+  }
+
+  static String _equipoLabel(Equipo equipo) =>
+      '${equipo.codigoActivo} · ${equipo.nombreEquipo}';
+
+  static String _normalizar(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[áàäâ]'), 'a')
+      .replaceAll(RegExp(r'[éèëê]'), 'e')
+      .replaceAll(RegExp(r'[íìïî]'), 'i')
+      .replaceAll(RegExp(r'[óòöô]'), 'o')
+      .replaceAll(RegExp(r'[úùüû]'), 'u')
+      .replaceAll(RegExp(r'ñ'), 'n');
+
+  @override
+  void initState() {
+    super.initState();
+    _equipoController.addListener(_onEquipoTextChanged);
+  }
+
+  void _onEquipoTextChanged() {
+    final seleccion = _equipoSeleccionado;
+    if (seleccion == null ||
+        _equipoController.text == _equipoLabel(seleccion)) {
+      return;
+    }
+    setState(() {
+      _equipoSeleccionado = null;
+      _idEquipo = null;
+    });
+    _equipoFieldKey.currentState?.didChange(null);
+  }
+
+  void _onEquipoSelected(Equipo equipo) {
+    _equipoSeleccionado = equipo;
+    _idEquipo = equipo.idEquipo;
+    _equipoFieldKey.currentState?.didChange(equipo);
+  }
+
+  Iterable<Equipo> _filterEquipos(
+    Iterable<Equipo> equipos,
+    TextEditingValue value,
+  ) {
+    final query = _normalizar(value.text.trim());
+    if (query.isEmpty) return equipos;
+
+    return equipos.where(
+      (equipo) => [
+        equipo.codigoActivo,
+        equipo.nombreEquipo,
+        equipo.departamento,
+      ].any((campo) => _normalizar(campo).contains(query)),
+    );
+  }
 
   @override
   void dispose() {
+    _equipoController.removeListener(_onEquipoTextChanged);
+    _equipoController.dispose();
+    _equipoFocusNode.dispose();
     _asuntoController.dispose();
     _descripcionController.dispose();
     _comoOcurrioController.dispose();
     super.dispose();
   }
 
-  Future<void> _pickImage(ImageSource source) async {
+  Future<void> _pickImage(PhotoSource source) async {
     try {
-      final picked = await _picker.pickImage(
-        source: source,
-        imageQuality: 72,
-        maxWidth: 1600,
-      );
-      if (picked == null) return;
-      final bytes = await picked.readAsBytes();
-      if (!mounted) return;
+      final imagen = await _photoPicker.pick(source);
+      if (imagen == null || !mounted) return;
       setState(() {
-        _imagen = UploadFile(name: picked.name, bytes: bytes);
-        _imagenNombre = picked.name;
+        _imagen = imagen;
+        _imagenNombre = imagen.name;
       });
     } catch (error) {
       if (!mounted) return;
-      showAppSnackBar(context, 'No se pudo cargar la imagen: $error', error: true);
+      showAppSnackBar(
+        context,
+        PhotoPickerService.errorMessage(error, source),
+        error: true,
+      );
     }
   }
 
@@ -72,25 +137,34 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
       return;
     }
     if (_idCategoria == null) {
-      showAppSnackBar(context, 'Selecciona la categoria del problema', error: true);
+      showAppSnackBar(
+        context,
+        'Selecciona la categoria del problema',
+        error: true,
+      );
       return;
     }
 
     setState(() => _enviando = true);
     try {
-      final detail = await ref.read(ticketsRepositoryProvider).create(
+      final detail = await ref
+          .read(ticketsRepositoryProvider)
+          .create(
             idEquipo: _idEquipo!,
             idCategoria: _idCategoria!,
             asunto: _asuntoController.text.trim(),
             descripcionProblema: _descripcionController.text.trim(),
-            prioridad: _prioridad,
+            prioridad: _selectedPrioridad() ?? '',
             comoOcurrio: _comoOcurrioController.text,
             imagen: _imagen,
           );
       ref.invalidate(ticketsProvider);
       ref.invalidate(ticketSummaryProvider);
       if (!mounted) return;
-      showAppSnackBar(context, 'Ticket ${detail.ticket.folio} creado correctamente');
+      showAppSnackBar(
+        context,
+        'Ticket ${detail.ticket.folio} creado correctamente',
+      );
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
@@ -102,13 +176,21 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
 
   @override
   Widget build(BuildContext context) {
-    final assets = ref.watch(assetsProvider);
+    final assets = ref.watch(equiposParaTicketProvider);
     final categorias = ref.watch(categoriasProvider);
+    final prioridades =
+        ref.watch(ticketCatalogProvider).value?.activePrioridades ??
+        const <CatalogOption>[];
+    final departamentos =
+        ref.watch(departamentosProvider).value ?? const <Departamento>[];
     final user = ref.watch(authProvider).user;
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Nuevo ticket')),
+      appBar: AppBar(
+        title: const Text('Nuevo ticket'),
+        actions: const [NotificationsBell()],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Center(
@@ -127,7 +209,9 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                         children: [
                           Text(
                             'Reportar una falla',
-                            style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                            style: textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -135,36 +219,117 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                                 ? 'Describe el problema con el mayor detalle posible.'
                                 : '${user.nombreCompleto} · ${user.departamento}',
                             style: textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
+                          ),
+                          const SizedBox(height: 12),
+                          SystemActivityBanner(
+                            administracion:
+                                user != null &&
+                                departamentos.any(
+                                  (departamento) =>
+                                      departamento.idDepartamento ==
+                                          user.idDepartamento &&
+                                      departamento.esAdministracion,
+                                ),
                           ),
                           const SizedBox(height: 20),
                           assets.when(
                             loading: () => const LinearProgressIndicator(),
                             error: (error, _) => Text(
                               'No se pudieron cargar los equipos: $error',
-                              style: TextStyle(color: Theme.of(context).colorScheme.error),
-                            ),
-                            data: (equipos) => DropdownButtonFormField<int>(
-                              initialValue: _idEquipo,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Equipo afectado *',
-                                prefixIcon: Icon(Icons.devices_other_rounded),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
                               ),
-                              items: equipos
-                                  .map(
-                                    (equipo) => DropdownMenuItem(
-                                      value: equipo.idEquipo,
-                                      child: Text(
-                                        '${equipo.codigoActivo} · ${equipo.nombreEquipo}',
-                                        overflow: TextOverflow.ellipsis,
+                            ),
+                            data: (equipos) => FormField<Equipo>(
+                              key: _equipoFieldKey,
+                              initialValue: null,
+                              validator: (_) => _idEquipo == null
+                                  ? 'Selecciona un equipo de la lista'
+                                  : null,
+                              builder: (field) => Autocomplete<Equipo>(
+                                displayStringForOption: _equipoLabel,
+                                textEditingController: _equipoController,
+                                focusNode: _equipoFocusNode,
+                                optionsBuilder: (value) =>
+                                    _filterEquipos(equipos, value),
+                                onSelected: _onEquipoSelected,
+                                fieldViewBuilder:
+                                    (
+                                      context,
+                                      controller,
+                                      focusNode,
+                                      onFieldSubmitted,
+                                    ) {
+                                      return TextFormField(
+                                        controller: controller,
+                                        focusNode: focusNode,
+                                        onFieldSubmitted: (_) =>
+                                            onFieldSubmitted(),
+                                        decoration: InputDecoration(
+                                          labelText: 'Equipo afectado *',
+                                          hintText:
+                                              'Código, nombre o departamento',
+                                          errorText: field.errorText,
+                                        ),
+                                      );
+                                    },
+                                optionsViewBuilder: (context, onSelected, options) {
+                                  final lista = options.toList();
+                                  return Align(
+                                    alignment: Alignment.topLeft,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxHeight: 260,
+                                      ),
+                                      child: Material(
+                                        elevation: 4,
+                                        borderRadius: BorderRadius.circular(12),
+                                        clipBehavior: Clip.antiAlias,
+                                        child: lista.isEmpty
+                                            ? const Padding(
+                                                padding: EdgeInsets.all(16),
+                                                child: Text(
+                                                  'No hay equipos que coincidan',
+                                                ),
+                                              )
+                                            : ListView.separated(
+                                                padding: EdgeInsets.zero,
+                                                shrinkWrap: true,
+                                                itemCount: lista.length,
+                                                separatorBuilder: (_, _) =>
+                                                    const Divider(height: 1),
+                                                itemBuilder: (context, index) {
+                                                  final equipo = lista[index];
+                                                  return ListTile(
+                                                    dense: true,
+                                                    title: Text(
+                                                      _equipoLabel(equipo),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                    subtitle:
+                                                        equipo
+                                                            .departamento
+                                                            .isEmpty
+                                                        ? null
+                                                        : Text(
+                                                            equipo.departamento,
+                                                          ),
+                                                    onTap: () =>
+                                                        onSelected(equipo),
+                                                  );
+                                                },
+                                              ),
                                       ),
                                     ),
-                                  )
-                                  .toList(),
-                              onChanged: (value) => setState(() => _idEquipo = value),
-                              validator: (value) => value == null ? 'Selecciona un equipo' : null,
+                                  );
+                                },
+                              ),
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -172,14 +337,15 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                             loading: () => const LinearProgressIndicator(),
                             error: (error, _) => Text(
                               'No se pudieron cargar las categorias: $error',
-                              style: TextStyle(color: Theme.of(context).colorScheme.error),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
                             ),
                             data: (items) => DropdownButtonFormField<int>(
                               initialValue: _idCategoria,
                               isExpanded: true,
                               decoration: const InputDecoration(
                                 labelText: 'Categoria del problema *',
-                                prefixIcon: Icon(Icons.category_outlined),
                               ),
                               items: items
                                   .map(
@@ -192,28 +358,34 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                                     ),
                                   )
                                   .toList(),
-                              onChanged: (value) => setState(() => _idCategoria = value),
-                              validator: (value) =>
-                                  value == null ? 'Selecciona una categoria' : null,
+                              onChanged: (value) =>
+                                  setState(() => _idCategoria = value),
+                              validator: (value) => value == null
+                                  ? 'Selecciona una categoria'
+                                  : null,
                             ),
                           ),
                           const SizedBox(height: 16),
-                          DropdownButtonFormField<String>(
-                            initialValue: _prioridad,
+                          DropdownButtonFormField<String?>(
+                            initialValue: _selectedPrioridad(),
+                            isExpanded: true,
                             decoration: const InputDecoration(
                               labelText: 'Prioridad *',
-                              prefixIcon: Icon(Icons.flag_outlined),
                             ),
-                            items: _prioridades.entries
-                                .map(
-                                  (entry) => DropdownMenuItem(
-                                    value: entry.key,
-                                    child: Text(entry.value),
+                            items: [
+                              for (final opcion in prioridades)
+                                DropdownMenuItem<String?>(
+                                  value: opcion.clave,
+                                  child: Text(
+                                    opcion.etiqueta,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                )
-                                .toList(),
+                                ),
+                            ],
                             onChanged: (value) =>
-                                setState(() => _prioridad = value ?? 'MEDIA'),
+                                setState(() => _prioridad = value),
+                            validator: (value) =>
+                                value == null ? 'Requerido' : null,
                           ),
                         ],
                       ),
@@ -250,7 +422,8 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                             maxLength: 2000,
                             decoration: const InputDecoration(
                               labelText: 'Descripcion del problema *',
-                              hintText: 'Que ocurre, desde cuando, a quien afecta...',
+                              hintText:
+                                  'Que ocurre, desde cuando, a quien afecta...',
                               alignLabelWithHint: true,
                             ),
                             validator: (value) {
@@ -269,7 +442,8 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                             maxLength: 1000,
                             decoration: const InputDecoration(
                               labelText: '¿Como ocurrio? (opcional)',
-                              hintText: 'Acciones previas, cambios recientes...',
+                              hintText:
+                                  'Acciones previas, cambios recientes...',
                               alignLabelWithHint: true,
                             ),
                           ),
@@ -286,13 +460,17 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                         children: [
                           Text(
                             'Evidencia fotografica',
-                            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                            style: textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             'Adjunta una foto del equipo o del error (JPG, PNG o WEBP, max 5 MB).',
                             style: textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -319,15 +497,17 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                             runSpacing: 8,
                             children: [
                               OutlinedButton.icon(
-                                onPressed: () => _pickImage(ImageSource.gallery),
+                                onPressed: () =>
+                                    _pickImage(PhotoSource.gallery),
                                 icon: const Icon(Icons.photo_library_outlined),
-                                label: const Text('Galeria'),
+                                label: const Text('Seleccionar de galeria'),
                               ),
-                              if (!kIsWeb)
+                              if (PhotoPickerService.supportsCamera)
                                 OutlinedButton.icon(
-                                  onPressed: () => _pickImage(ImageSource.camera),
+                                  onPressed: () =>
+                                      _pickImage(PhotoSource.camera),
                                   icon: const Icon(Icons.photo_camera_outlined),
-                                  label: const Text('Camara'),
+                                  label: const Text('Tomar foto con camara'),
                                 ),
                             ],
                           ),
@@ -345,7 +525,9 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.send_rounded),
-                    label: Text(_enviando ? 'Creando ticket...' : 'Crear ticket'),
+                    label: Text(
+                      _enviando ? 'Creando ticket...' : 'Crear ticket',
+                    ),
                   ),
                   const SizedBox(height: 32),
                 ],

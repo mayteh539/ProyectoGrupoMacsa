@@ -3,6 +3,7 @@ import '../../../../core/models/upload_file.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../auth/data/models/usuario_model.dart';
 import '../../domain/entities/ticket.dart';
+import '../models/system_activity_model.dart';
 import '../models/ticket_models.dart';
 
 class TicketsRemoteDataSource {
@@ -31,7 +32,9 @@ class TicketsRemoteDataSource {
 
   Future<TicketDetailModel> getDetail(int id) async {
     final response = await _client.get('/tickets/$id');
-    return TicketDetailModel.fromJson(Map<String, dynamic>.from(response as Map));
+    return TicketDetailModel.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
   }
 
   Future<TicketDetailModel> create({
@@ -56,7 +59,9 @@ class TicketsRemoteDataSource {
       },
       image: imagen,
     );
-    return TicketDetailModel.fromJson(Map<String, dynamic>.from(response as Map));
+    return TicketDetailModel.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
   }
 
   Future<TicketDetailModel> assign(
@@ -72,7 +77,9 @@ class TicketsRemoteDataSource {
           'observacion': observacion.trim(),
       },
     );
-    return TicketDetailModel.fromJson(Map<String, dynamic>.from(response as Map));
+    return TicketDetailModel.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
   }
 
   Future<TicketDetailModel> changeStatus(
@@ -88,7 +95,9 @@ class TicketsRemoteDataSource {
           'observacion': observacion.trim(),
       },
     );
-    return TicketDetailModel.fromJson(Map<String, dynamic>.from(response as Map));
+    return TicketDetailModel.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
   }
 
   Future<TicketDetailModel> addNote(int id, String observacion) async {
@@ -96,17 +105,33 @@ class TicketsRemoteDataSource {
       '/tickets/$id/notas',
       data: {'observacion': observacion},
     );
-    return TicketDetailModel.fromJson(Map<String, dynamic>.from(response as Map));
+    return TicketDetailModel.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
   }
 
   Future<TicketDetailModel> addAttachment(int id, UploadFile imagen) async {
-    final response = await _client.upload('/tickets/$id/adjuntos', image: imagen);
-    return TicketDetailModel.fromJson(Map<String, dynamic>.from(response as Map));
+    final response = await _client.upload(
+      '/tickets/$id/adjuntos',
+      image: imagen,
+    );
+    return TicketDetailModel.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
+  }
+
+  Future<SystemActivityModel> getActivity() async {
+    final response = await _client.get('/tickets/actividad');
+    return SystemActivityModel.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
   }
 
   Future<TicketSummaryModel> getSummary() async {
     final response = await _client.get('/tickets/resumen');
-    return TicketSummaryModel.fromJson(Map<String, dynamic>.from(response as Map));
+    return TicketSummaryModel.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
   }
 
   Future<List<CategoriaModel>> getCategorias() async {

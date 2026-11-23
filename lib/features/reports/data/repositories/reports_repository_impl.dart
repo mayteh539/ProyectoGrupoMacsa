@@ -1,3 +1,4 @@
+import '../../../tickets/domain/entities/ticket.dart';
 import '../../domain/entities/report_models.dart';
 import '../../domain/repositories/reports_repository.dart';
 import '../datasources/reports_remote_datasource.dart';
@@ -31,11 +32,33 @@ class ReportsRepositoryImpl implements ReportsRepository {
       _remote.getTopRequesters(limit: limit);
 
   @override
-  Future<List<ResolutionTime>> getResolutionTimes() => _remote.getResolutionTimes();
+  Future<List<ResolutionTime>> getResolutionTimes() =>
+      _remote.getResolutionTimes();
 
   @override
   Future<SatisfactionSummary> getSatisfaction() => _remote.getSatisfaction();
 
   @override
-  Future<List<TrendPoint>> getTrend({int days = 30}) => _remote.getTrend(days: days);
+  Future<List<TrendPoint>> getTrend({int days = 30}) =>
+      _remote.getTrend(days: days);
+
+  @override
+  Future<List<int>> exportCsv() => _remote.exportCsv();
+
+  @override
+  Future<List<Ticket>> getTicketsForReport(ReportFilter filter) =>
+      _remote.getTicketsForReport(filter);
+
+  @override
+  Future<List<Ticket>> getTicketsForDashboard({
+    required DateTime desde,
+    required DateTime hasta,
+    int? idDepartamento,
+  }) {
+    return _remote.getTicketsForDashboard(
+      desde: desde,
+      hasta: hasta,
+      idDepartamento: idDepartamento,
+    );
+  }
 }

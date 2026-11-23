@@ -100,10 +100,7 @@ class TicketCard extends StatelessWidget {
                       text: ticket.solicitante,
                     ),
                   if (ticket.tecnico != null)
-                    _Meta(
-                      icon: Icons.build_outlined,
-                      text: ticket.tecnico!,
-                    ),
+                    _Meta(icon: Icons.build_outlined, text: ticket.tecnico!),
                 ],
               ),
               const SizedBox(height: 12),
@@ -124,7 +121,10 @@ class TicketCard extends StatelessWidget {
                   const Spacer(),
                   if (ticket.pendienteEncuesta)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF9A825).withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(999),

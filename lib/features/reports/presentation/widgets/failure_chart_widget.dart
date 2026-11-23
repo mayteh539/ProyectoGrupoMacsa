@@ -25,7 +25,9 @@ class TrendLineChart extends StatelessWidget {
     if (points.isEmpty) {
       return SizedBox(
         height: height,
-        child: const Center(child: Text('Sin datos de tendencia para el periodo.')),
+        child: const Center(
+          child: Text('Sin datos de tendencia para el periodo.'),
+        ),
       );
     }
 
@@ -54,8 +56,12 @@ class TrendLineChart extends StatelessWidget {
           ),
           borderData: FlBorderData(show: false),
           titlesData: FlTitlesData(
-            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
@@ -63,7 +69,10 @@ class TrendLineChart extends StatelessWidget {
                 interval: top <= 8 ? 1 : (top / 5).ceilToDouble(),
                 getTitlesWidget: (value, meta) => Text(
                   value.toInt().toString(),
-                  style: TextStyle(fontSize: 10, color: colorScheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
@@ -84,7 +93,10 @@ class TrendLineChart extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       _shortDate(dia),
-                      style: TextStyle(fontSize: 10, color: colorScheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   );
                 },
@@ -222,7 +234,8 @@ class DistributionPieChart extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              labelBuilder?.call(data[i].clave) ?? data[i].clave,
+                              labelBuilder?.call(data[i].clave) ??
+                                  data[i].clave,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -296,8 +309,12 @@ class CategoryBarChart extends StatelessWidget {
           ),
           borderData: FlBorderData(show: false),
           titlesData: FlTitlesData(
-            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
@@ -305,7 +322,10 @@ class CategoryBarChart extends StatelessWidget {
                 interval: top <= 8 ? 1 : (top / 4).ceilToDouble(),
                 getTitlesWidget: (value, meta) => Text(
                   value.toInt().toString(),
-                  style: TextStyle(fontSize: 10, color: colorScheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
@@ -340,10 +360,11 @@ class CategoryBarChart extends StatelessWidget {
           ),
           barTouchData: BarTouchData(
             touchTooltipData: BarTouchTooltipData(
-              getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
-                '${items[groupIndex].clave}\n${rod.toY.toInt()} ticket(s)',
-                const TextStyle(color: Colors.white, fontSize: 11),
-              ),
+              getTooltipItem: (group, groupIndex, rod, rodIndex) =>
+                  BarTooltipItem(
+                    '${items[groupIndex].clave}\n${rod.toY.toInt()} ticket(s)',
+                    const TextStyle(color: Colors.white, fontSize: 11),
+                  ),
             ),
           ),
           barGroups: [
@@ -355,7 +376,9 @@ class CategoryBarChart extends StatelessWidget {
                     toY: items[i].total.toDouble(),
                     width: 22,
                     color: chartPalette[i % chartPalette.length],
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(6),
+                    ),
                   ),
                 ],
               ),
@@ -367,7 +390,11 @@ class CategoryBarChart extends StatelessWidget {
 }
 
 class SatisfactionBarChart extends StatelessWidget {
-  const SatisfactionBarChart({super.key, required this.data, this.height = 200});
+  const SatisfactionBarChart({
+    super.key,
+    required this.data,
+    this.height = 200,
+  });
 
   final List<CountByKey> data;
   final double height;
@@ -412,8 +439,12 @@ class SatisfactionBarChart extends StatelessWidget {
           ),
           borderData: FlBorderData(show: false),
           titlesData: FlTitlesData(
-            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
@@ -421,7 +452,10 @@ class SatisfactionBarChart extends StatelessWidget {
                 interval: top <= 6 ? 1 : (top / 4).ceilToDouble(),
                 getTitlesWidget: (value, meta) => Text(
                   value.toInt().toString(),
-                  style: TextStyle(fontSize: 10, color: colorScheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
@@ -438,8 +472,11 @@ class SatisfactionBarChart extends StatelessWidget {
                   return Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      '$level★',
-                      style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+                      '$level',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   );
                 },
@@ -454,9 +491,12 @@ class SatisfactionBarChart extends StatelessWidget {
                   BarChartRodData(
                     toY: data[i].total.toDouble(),
                     width: 26,
-                    color: _colors[
-                        ((int.tryParse(data[i].clave) ?? (i + 1)) - 1).clamp(0, 4)],
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                    color:
+                        _colors[((int.tryParse(data[i].clave) ?? (i + 1)) - 1)
+                            .clamp(0, 4)],
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(6),
+                    ),
                   ),
                 ],
               ),
@@ -468,11 +508,7 @@ class SatisfactionBarChart extends StatelessWidget {
 }
 
 class ChartLegendDot extends StatelessWidget {
-  const ChartLegendDot({
-    super.key,
-    required this.color,
-    required this.label,
-  });
+  const ChartLegendDot({super.key, required this.color, required this.label});
 
   final Color color;
   final String label;

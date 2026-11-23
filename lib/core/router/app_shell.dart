@@ -9,6 +9,7 @@ import '../providers/core_providers.dart';
 import '../sockets/socket_service.dart';
 import '../widgets/app_widgets.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../../features/notifications/presentation/providers/notifications_provider.dart';
 import '../../features/reports/presentation/providers/reports_provider.dart';
 import '../../features/tickets/presentation/providers/tickets_provider.dart';
 
@@ -43,8 +44,15 @@ class _AppShellState extends ConsumerState<AppShell> {
   void _onSocketEvent(TicketSocketEvent event) {
     ref.invalidate(ticketSummaryProvider);
     ref.invalidate(ticketsProvider);
-    ref.invalidate(dashboardProvider);
-    ref.invalidate(trendProvider(30));
+    ref.invalidate(dashboardTicketsProvider);
+
+    if (event.event == 'notificacion:nueva') {
+      ref.read(notificationsProvider.notifier).receive(event.payload);
+      if (mounted) showAppSnackBar(context, event.mensaje);
+      return;
+    }
+
+    ref.invalidate(notificationsProvider);
 
     final idTicket = event.payload['id_ticket'];
     if (idTicket is num) {
@@ -66,44 +74,56 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider).user;
     final puedeVerReportes = user?.puedeVerReportes ?? false;
+    final puedeVerEquipos = user?.puedeVerEquipos ?? false;
+    final puedeGestionarEmpleados = user?.puedeGestionarEmpleados ?? false;
 
-    final destinations = <({int branch, IconData icon, IconData selected, String label})>[
-      (
-        branch: 0,
-        icon: Icons.confirmation_number_outlined,
-        selected: Icons.confirmation_number_rounded,
-        label: 'Tickets',
-      ),
-      if (puedeVerReportes)
-        (
-          branch: 1,
-          icon: Icons.dashboard_outlined,
-          selected: Icons.dashboard_rounded,
-          label: 'Dashboard',
-        ),
-      if (puedeVerReportes)
-        (
-          branch: 2,
-          icon: Icons.bar_chart_outlined,
-          selected: Icons.bar_chart_rounded,
-          label: 'Reportes',
-        ),
-      (
-        branch: 3,
-        icon: Icons.devices_other_outlined,
-        selected: Icons.devices_other_rounded,
-        label: 'Equipos',
-      ),
-      (
-        branch: 4,
-        icon: Icons.person_outline_rounded,
-        selected: Icons.person_rounded,
-        label: 'Perfil',
-      ),
-    ];
+    final destinations =
+        <({int branch, IconData icon, IconData selected, String label})>[
+          (
+            branch: 0,
+            icon: Icons.confirmation_number_outlined,
+            selected: Icons.confirmation_number_rounded,
+            label: 'Tickets',
+          ),
+          if (puedeVerReportes)
+            (
+              branch: 1,
+              icon: Icons.dashboard_outlined,
+              selected: Icons.dashboard_rounded,
+              label: 'Dashboard',
+            ),
+          if (puedeVerReportes)
+            (
+              branch: 2,
+              icon: Icons.bar_chart_outlined,
+              selected: Icons.bar_chart_rounded,
+              label: 'Reportes',
+            ),
+          if (puedeVerEquipos)
+            (
+              branch: 3,
+              icon: Icons.devices_other_outlined,
+              selected: Icons.devices_other_rounded,
+              label: 'Equipos',
+            ),
+          if (puedeGestionarEmpleados)
+            (
+              branch: 5,
+              icon: Icons.badge_outlined,
+              selected: Icons.badge_rounded,
+              label: 'Empleados',
+            ),
+          (
+            branch: 4,
+            icon: Icons.person_outline_rounded,
+            selected: Icons.person_rounded,
+            label: 'Perfil',
+          ),
+        ];
 
-    final currentIndex =
-        destinations.indexWhere((item) => item.branch == widget.navigationShell.currentIndex);
+    final currentIndex = destinations.indexWhere(
+      (item) => item.branch == widget.navigationShell.currentIndex,
+    );
 
     return Scaffold(
       body: widget.navigationShell,

@@ -3,8 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/models/ticket_catalog.dart';
+import '../../../../core/providers/catalogs_provider.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../employees/domain/entities/empleado.dart';
+import '../../../employees/presentation/providers/empleados_provider.dart';
+import '../../../notifications/presentation/widgets/notifications_bell.dart';
+import '../../../tickets/presentation/widgets/system_activity_banner.dart';
 import '../../domain/entities/equipo.dart';
 import '../providers/assets_provider.dart';
 
@@ -85,21 +92,52 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
     final departamentos = ref.watch(departamentosProvider);
     final user = ref.watch(authProvider).user;
     final isAdmin = user?.isAdmin ?? false;
+    final idDepartamento = ref.read(assetsProvider.notifier).idDepartamento;
+    final administracionSeleccionada =
+        idDepartamento != null &&
+        departamentos.value?.any(
+              (d) =>
+                  d.idDepartamento == idDepartamento && d.esAdministracion,
+            ) ==
+            true;
 
     return Scaffold(
       appBar: AppBar(
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Image.asset(
+            'assets/images/imagenTicket.png',
+            width: 30,
+            height: 30,
+            fit: BoxFit.contain,
+          ),
+        ),
         title: const Text('Equipos'),
         actions: [
+          if (!isAdmin)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Chip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.lock_outline_rounded, size: 16),
+                label: const Text('Solo lectura'),
+              ),
+            ),
           IconButton(
             tooltip: 'Actualizar',
             onPressed: () => ref.read(assetsProvider.notifier).refresh(),
             icon: const Icon(Icons.refresh_rounded),
           ),
+          const NotificationsBell(),
         ],
       ),
       floatingActionButton: isAdmin
           ? FloatingActionButton.extended(
-              onPressed: () => _showCreateDialog(context, departamentos.value ?? const []),
+              onPressed: () => _showCreateDialog(
+                context,
+                departamentos.value ?? const [],
+                assets.value ?? const [],
+              ),
               icon: const Icon(Icons.add_rounded),
               label: const Text('Equipo'),
             )
@@ -124,7 +162,9 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                 const SizedBox(width: 12),
                 departamentos.when(
                   data: (items) => DropdownButton<int?>(
-                    value: null,
+                    value: items.any((d) => d.idDepartamento == idDepartamento)
+                        ? idDepartamento
+                        : null,
                     hint: const Text('Departamento'),
                     items: [
                       const DropdownMenuItem<int?>(
@@ -138,8 +178,9 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                         ),
                       ),
                     ],
-                    onChanged: (value) =>
-                        ref.read(assetsProvider.notifier).filterByDepartment(value),
+                    onChanged: (value) => ref
+                        .read(assetsProvider.notifier)
+                        .filterByDepartment(value),
                   ),
                   loading: () => const SizedBox.shrink(),
                   error: (_, _) => const SizedBox.shrink(),
@@ -147,9 +188,15 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
               ],
             ),
           ),
+          if (administracionSeleccionada)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: SystemActivityBanner(administracion: true, compact: true),
+            ),
           Expanded(
             child: assets.when(
-              loading: () => const AppLoadingView(message: 'Cargando equipos...'),
+              loading: () =>
+                  const AppLoadingView(message: 'Cargando equipos...'),
               error: (error, _) => AppErrorView(
                 message: error.toString(),
                 onRetry: () => ref.read(assetsProvider.notifier).refresh(),
@@ -158,7 +205,8 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                 if (items.isEmpty) {
                   return const EmptyState(
                     title: 'Sin equipos registrados',
-                    message: 'No se encontraron equipos con los filtros actuales.',
+                    message:
+                        'No se encontraron equipos con los filtros actuales.',
                     icon: Icons.devices_other_rounded,
                   );
                 }
@@ -172,13 +220,20 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                       final equipo = items[index];
                       return Card(
                         child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          onTap: () => _showDetailDialog(context, equipo),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
                           leading: CircleAvatar(
-                            backgroundColor:
-                                Theme.of(context).colorScheme.primaryContainer,
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primaryContainer,
                             child: Icon(
                               _iconFor(equipo.categoria),
-                              color: Theme.of(context).colorScheme.onPrimaryContainer,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer,
                             ),
                           ),
                           title: Text(
@@ -194,22 +249,42 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                               ),
                               const SizedBox(height: 2),
                               Text('Departamento: ${equipo.departamento}'),
+                              if (equipo.empleadoResponsable != null)
+                                Text(
+                                  'Responsable: ${equipo.empleadoResponsable} · ${equipo.areaCentroCostoResponsable ?? 'Sin centro de costo'}',
+                                ),
                             ],
                           ),
-                          trailing: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: _statusColor(equipo.estadoOperativo).withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              _statusLabel(equipo.estadoOperativo),
-                              style: TextStyle(
-                                color: _statusColor(equipo.estadoOperativo),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isAdmin) ...[
+                                IconButton(
+                                  tooltip: 'Editar equipo',
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 20,
+                                  ),
+                                  onPressed: () => _showCreateDialog(
+                                    context,
+                                    departamentos.value ?? const [],
+                                    assets.value ?? const [],
+                                    editing: equipo,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Dar de baja',
+                                  icon: Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 20,
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                  onPressed: () =>
+                                      _confirmDelete(context, equipo),
+                                ),
+                              ],
+                              _statusChip(context, equipo),
+                            ],
                           ),
                         ),
                       );
@@ -224,18 +299,73 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
     );
   }
 
+  Widget _statusChip(BuildContext context, Equipo equipo) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: _statusColor(equipo.estadoOperativo).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        _statusLabel(equipo.estadoOperativo),
+        style: TextStyle(
+          color: _statusColor(equipo.estadoOperativo),
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
   Future<void> _showCreateDialog(
     BuildContext context,
     List<Departamento> departamentos,
-  ) async {
+    List<Equipo> equipos, {
+    Equipo? editing,
+  }) async {
     final formKey = GlobalKey<FormState>();
-    final codigo = TextEditingController();
-    final nombre = TextEditingController();
-    final categoria = TextEditingController(text: 'PC');
-    final marca = TextEditingController();
-    final modelo = TextEditingController();
-    final serie = TextEditingController();
-    int? idDepartamento = departamentos.isNotEmpty ? departamentos.first.idDepartamento : null;
+    var codigoSugerido = '';
+    if (editing == null) {
+      var equiposDisponibles = equipos;
+      try {
+        final resultado = await ref
+            .read(assetsRepositoryProvider)
+            .list(limit: 100);
+        equiposDisponibles = resultado.data;
+      } catch (_) {
+        equiposDisponibles = equipos;
+      }
+      codigoSugerido = siguienteCodigoEquipo(
+        equiposDisponibles.map((equipo) => equipo.codigoActivo),
+      );
+    }
+    List<Empleado> empleados = const <Empleado>[];
+    try {
+      empleados = await ref.read(empleadosActivosProvider.future);
+    } catch (_) {
+      // El catalogo es opcional al crear/editar un equipo.
+    }
+    if (!context.mounted) return;
+    final categorias =
+        ref.read(ticketCatalogProvider).value?.activeCategoriasEquipo ??
+        const <NamedCatalogOption>[];
+    String? categoriaSeleccionada =
+        editing?.categoria ?? categorias.firstOrNull?.nombre;
+    if (categoriaSeleccionada != null &&
+        !categorias.any((item) => item.nombre == categoriaSeleccionada)) {
+      categoriaSeleccionada = null;
+    }
+    final codigo = TextEditingController(
+      text: editing?.codigoActivo ?? codigoSugerido,
+    );
+    final nombre = TextEditingController(text: editing?.nombreEquipo ?? '');
+    final marca = TextEditingController(text: editing?.marca ?? '');
+    final modelo = TextEditingController(text: editing?.modelo ?? '');
+    final serie = TextEditingController(text: editing?.serie ?? '');
+    int? idDepartamento =
+        editing?.idDepartamento ??
+        (departamentos.isNotEmpty ? departamentos.first.idDepartamento : null);
+    int? idEmpleadoResponsable = editing?.idEmpleadoResponsable;
 
     await showDialog<void>(
       context: context,
@@ -243,7 +373,7 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
         return StatefulBuilder(
           builder: (context, setState) {
             return AlertDialog(
-              title: const Text('Nuevo equipo'),
+              title: Text(editing == null ? 'Nuevo equipo' : 'Editar equipo'),
               content: SizedBox(
                 width: 520,
                 child: SingleChildScrollView(
@@ -254,23 +384,45 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                       children: [
                         TextFormField(
                           controller: codigo,
-                          decoration: const InputDecoration(labelText: 'Codigo de activo *'),
-                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Requerido' : null,
+                          decoration: const InputDecoration(
+                            labelText: 'Codigo de activo *',
+                            helperText: 'Consecutivo sugerido; puede editarlo',
+                          ),
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? 'Requerido'
+                              : null,
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: nombre,
-                          decoration: const InputDecoration(labelText: 'Nombre del equipo *'),
-                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Requerido' : null,
+                          decoration: const InputDecoration(
+                            labelText: 'Nombre del equipo *',
+                          ),
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? 'Requerido'
+                              : null,
                         ),
                         const SizedBox(height: 12),
-                        TextFormField(
-                          controller: categoria,
+                        DropdownButtonFormField<String>(
+                          initialValue: categoriaSeleccionada,
+                          isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'Categoria *',
-                            helperText: 'PC, Impresora, Switch, Servidor, Bascula...',
                           ),
-                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Requerido' : null,
+                          items: [
+                            for (final item in categorias)
+                              DropdownMenuItem<String>(
+                                value: item.nombre,
+                                child: Text(
+                                  item.nombre,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) =>
+                              setState(() => categoriaSeleccionada = value),
+                          validator: (value) =>
+                              value == null ? 'Requerido' : null,
                         ),
                         const SizedBox(height: 12),
                         Row(
@@ -278,14 +430,18 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                             Expanded(
                               child: TextFormField(
                                 controller: marca,
-                                decoration: const InputDecoration(labelText: 'Marca'),
+                                decoration: const InputDecoration(
+                                  labelText: 'Marca',
+                                ),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: TextFormField(
                                 controller: modelo,
-                                decoration: const InputDecoration(labelText: 'Modelo'),
+                                decoration: const InputDecoration(
+                                  labelText: 'Modelo',
+                                ),
                               ),
                             ),
                           ],
@@ -298,7 +454,9 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                         const SizedBox(height: 12),
                         DropdownButtonFormField<int>(
                           initialValue: idDepartamento,
-                          decoration: const InputDecoration(labelText: 'Departamento *'),
+                          decoration: const InputDecoration(
+                            labelText: 'Departamento *',
+                          ),
                           items: departamentos
                               .map(
                                 (d) => DropdownMenuItem(
@@ -307,8 +465,45 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                                 ),
                               )
                               .toList(),
-                          onChanged: (value) => setState(() => idDepartamento = value),
-                          validator: (value) => value == null ? 'Requerido' : null,
+                          onChanged: (value) =>
+                              setState(() => idDepartamento = value),
+                          validator: (value) =>
+                              value == null ? 'Requerido' : null,
+                        ),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<int?>(
+                          initialValue: idEmpleadoResponsable,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: 'Empleado responsable',
+                            helperText: empleados
+                                        .where(
+                                          (e) =>
+                                              e.idEmpleado ==
+                                              idEmpleadoResponsable,
+                                        )
+                                        .isEmpty ||
+                                    idEmpleadoResponsable == null
+                                ? 'Opcional · se guarda el centro de costo'
+                                : 'Centro de costo: ${empleados.firstWhere((e) => e.idEmpleado == idEmpleadoResponsable).areaCentroCosto}',
+                          ),
+                          items: [
+                            const DropdownMenuItem<int?>(
+                              value: null,
+                              child: Text('Sin asignar'),
+                            ),
+                            ...empleados.map(
+                              (empleado) => DropdownMenuItem<int?>(
+                                value: empleado.idEmpleado,
+                                child: Text(
+                                  '${empleado.nombre} · ${empleado.areaCentroCosto}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                          onChanged: (value) =>
+                              setState(() => idEmpleadoResponsable = value),
                         ),
                       ],
                     ),
@@ -324,18 +519,33 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                   onPressed: () async {
                     if (!formKey.currentState!.validate()) return;
                     try {
-                      await ref.read(assetsProvider.notifier).create({
+                      final payload = <String, dynamic>{
                         'codigo_activo': codigo.text.trim(),
                         'nombre_equipo': nombre.text.trim(),
-                        'categoria': categoria.text.trim(),
+                        'categoria': categoriaSeleccionada,
                         'marca': marca.text.trim(),
                         'modelo': modelo.text.trim(),
                         'serie': serie.text.trim(),
                         'id_departamento': idDepartamento,
-                      });
-                      if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+                        'id_empleado_responsable': idEmpleadoResponsable,
+                      };
+                      if (editing == null) {
+                        await ref.read(assetsProvider.notifier).create(payload);
+                      } else {
+                        await ref
+                            .read(assetsProvider.notifier)
+                            .updateAsset(editing.idEquipo, payload);
+                      }
+                      if (dialogContext.mounted) {
+                        Navigator.of(dialogContext).pop();
+                      }
                       if (context.mounted) {
-                        showAppSnackBar(context, 'Equipo registrado correctamente');
+                        showAppSnackBar(
+                          context,
+                          editing == null
+                              ? 'Equipo registrado correctamente'
+                              : 'Equipo actualizado correctamente',
+                        );
                       }
                     } catch (error) {
                       if (context.mounted) {
@@ -354,9 +564,137 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
 
     codigo.dispose();
     nombre.dispose();
-    categoria.dispose();
     marca.dispose();
     modelo.dispose();
     serie.dispose();
+  }
+
+  Future<void> _confirmDelete(BuildContext context, Equipo equipo) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Dar de baja equipo'),
+        content: Text(
+          '¿Deseas dar de baja "${equipo.nombreEquipo}"? El equipo dejara de estar disponible para nuevos tickets.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Dar de baja'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await ref.read(assetsProvider.notifier).deleteAsset(equipo.idEquipo);
+      if (context.mounted) {
+        showAppSnackBar(context, 'Equipo dado de baja correctamente');
+      }
+    } catch (error) {
+      if (context.mounted) {
+        showAppSnackBar(context, error.toString(), error: true);
+      }
+    }
+  }
+
+  Future<void> _showDetailDialog(BuildContext context, Equipo equipo) async {
+    late final Equipo ficha;
+    late final List<EquipoHistorial> historial;
+    try {
+      final results = await Future.wait([
+        ref.read(assetDetailProvider(equipo.idEquipo).future),
+        ref.read(assetHistoryProvider(equipo.idEquipo).future),
+      ]);
+      ficha = results[0] as Equipo;
+      historial = (results[1] as List).cast<EquipoHistorial>();
+    } catch (error) {
+      if (context.mounted) {
+        showAppSnackBar(context, error.toString(), error: true);
+      }
+      return;
+    }
+    if (!context.mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(ficha.nombreEquipo),
+        content: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                InfoRow(
+                  label: 'Codigo',
+                  value: ficha.codigoActivo,
+                  icon: Icons.qr_code_rounded,
+                ),
+                InfoRow(
+                  label: 'Categoria',
+                  value: ficha.categoria,
+                  icon: Icons.category_outlined,
+                ),
+                InfoRow(
+                  label: 'Marca/Modelo',
+                  value: ficha.descripcionTecnica,
+                  icon: Icons.build_outlined,
+                ),
+                InfoRow(
+                  label: 'Serie',
+                  value: ficha.serie ?? 'No registrada',
+                  icon: Icons.numbers_rounded,
+                ),
+                InfoRow(
+                  label: 'Departamento',
+                  value: ficha.departamento,
+                  icon: Icons.apartment_rounded,
+                ),
+                InfoRow(
+                  label: 'Estado',
+                  value: _statusLabel(ficha.estadoOperativo),
+                  icon: Icons.info_outline_rounded,
+                ),
+                InfoRow(
+                  label: 'Fecha de ingreso',
+                  value: formatFecha(ficha.fechaIngreso),
+                  icon: Icons.event_outlined,
+                ),
+                const Divider(),
+                Text(
+                  'Historial de tickets',
+                  style: Theme.of(dialogContext).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 6),
+                if (historial.isEmpty)
+                  const Text('Sin tickets registrados para este equipo.')
+                else
+                  for (final item in historial)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('${item.codigoTicket} · ${item.asunto}'),
+                      subtitle: Text(
+                        '${item.estado} · ${formatFecha(item.fechaCreacion)}',
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -145,16 +145,13 @@ class SatisfactionSummaryModel extends SatisfactionSummary {
       promedioSatisfaccion: _toDouble(json['promedio_satisfaccion']),
       solucionados: _toInt(json['solucionados']),
       noSolucionados: _toInt(json['no_solucionados']),
-      distribucion: distribucion
-          .whereType<Map>()
-          .map((item) {
-            final map = Map<String, dynamic>.from(item);
-            return CountByKeyModel(
-              clave: map['nivel_satisfaccion']?.toString() ?? '',
-              total: _toInt(map['total']),
-            );
-          })
-          .toList(),
+      distribucion: distribucion.whereType<Map>().map((item) {
+        final map = Map<String, dynamic>.from(item);
+        return CountByKeyModel(
+          clave: map['nivel_satisfaccion']?.toString() ?? '',
+          total: _toInt(map['total']),
+        );
+      }).toList(),
     );
   }
 }

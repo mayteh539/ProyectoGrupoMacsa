@@ -22,7 +22,7 @@ El sistema tiene tres piezas:
 | Espacio | ~2 GB (Node, dependencias, evidencias, base de datos) |
 
 El servidor debe tener IP fija o nombre DNS resuelto en la red, por ejemplo
-`192.168.1.50`. Ese valor se usara en todas las URLs.
+`<IP_SERVIDOR>`. Ese valor se usara en todas las URLs.
 
 ---
 
@@ -50,8 +50,8 @@ Ajuste como minimo:
 ```env
 NODE_ENV=production
 PORT=3000
-CORS_ORIGINS=http://192.168.1.50
-PUBLIC_BASE_URL=http://192.168.1.50:3000
+CORS_ORIGINS=http://<IP_SERVIDOR>
+PUBLIC_BASE_URL=http://<IP_SERVIDOR>:3000
 DB_SERVER=localhost
 DB_PORT=1433
 DB_NAME=DB_MACSA_TICKETS
@@ -94,8 +94,8 @@ npm start
 
 Compruebe:
 
-- `http://192.168.1.50:3000/api/health` devuelve `status: ok`.
-- `http://192.168.1.50:3000/api/docs` abre Swagger.
+- `http://<IP_SERVIDOR>:3000/api/health` devuelve `status: ok`.
+- `http://<IP_SERVIDOR>:3000/api/docs` abre Swagger.
 
 ### 3.2 Registrar como servicio de Windows
 
@@ -141,7 +141,7 @@ tenga permisos de escritura.
 ```powershell
 cd C:\Apps\ProyectoGrupoMacsa
 flutter pub get
-flutter build web --release --dart-define=API_URL=http://192.168.1.50:3000
+flutter build web --release --dart-define=API_URL=http://<IP_SERVIDOR>:3000
 ```
 
 Resultado: `build\web`.
@@ -182,7 +182,7 @@ npm install -g serve
 serve -s build\web -l 8080
 ```
 
-Luego publique `http://192.168.1.50:8080` en la intranet.
+Luego publique `http://<IP_SERVIDOR>:8080` en la intranet.
 
 > Si la web se sirve desde un puerto distinto al de la API, agregue ese origen
 > en `CORS_ORIGINS` del `.env` y reinicie la API.
@@ -195,7 +195,7 @@ Luego publique `http://192.168.1.50:8080` en la intranet.
 
 ```powershell
 cd C:\Apps\ProyectoGrupoMacsa
-flutter build apk --release --dart-define=API_URL=http://192.168.1.50:3000
+flutter build apk --release --dart-define=API_URL=http://<IP_SERVIDOR>:3000
 ```
 
 El APK queda en `build\app\outputs\flutter-apk\app-release.apk`.
@@ -210,7 +210,7 @@ Copy-Item build\app\outputs\flutter-apk\app-release.apk `
 ```
 
 Los usuarios pueden descargarlo desde
-`http://192.168.1.50:3000/apk/MacsaTickets-v1.0.0.apk`.
+`http://<IP_SERVIDOR>:3000/apk/MacsaTickets-v1.0.0.apk`.
 
 Notas:
 
@@ -220,7 +220,7 @@ Notas:
   `android/key.properties` y cambie `signingConfig` en `build.gradle.kts`.
 - La app usa HTTP en la LAN, por eso el manifiesto habilita
   `usesCleartextTraffic`. Si migra a HTTPS, puede desactivarlo.
-- En el emulador de Android use `http://10.0.2.2:3000`; en un telefono fisico
+- En el emulador de Android use `http://<HOST_EMULADOR>:3000`; en un telefono fisico
   use la IP real del servidor.
 
 ---
@@ -234,8 +234,10 @@ Notas:
 - [ ] Swagger accesible en `/api/docs`.
 - [ ] Servicio de Windows de la API en ejecucion automatica.
 - [ ] Regla de firewall del puerto 3000 creada.
-- [ ] Web compilada con `--dart-define=API_URL=http://<servidor>:3000`.
-- [ ] APK compilado con la misma URL y copiado a `ApiGrupoMacsa\apk`.
+- [ ] Web compilada con `--dart-define=API_URL=http://<servidor>:3000`
+      (o con el respaldo `localhost:3000` si la API está en el mismo equipo).
+- [ ] APK compilado con la URL LAN correcta (define o `androidFallbackUrl`) y
+      copiado a `ApiGrupoMacsa\apk`.
 - [ ] Contrasenas demo cambiadas.
 - [ ] Respaldo programado de la base de datos y de `uploads\tickets`.
 
@@ -267,8 +269,8 @@ Programe ambas tareas con el Programador de tareas de Windows.
 | --- | --- | --- |
 | `health` devuelve 503 | SQL Server no accesible | Revise servicio, puerto 1433, `DB_*` en `.env` |
 | Login falla con 401 | Usuarios no sembrados o clave incorrecta | Ejecute `npm run seed:users` |
-| La web carga pero no hay datos | `API_URL` incorrecta o CORS | Recompile con la IP correcta y ajuste `CORS_ORIGINS` |
-| Las imagenes no cargan en Android | URL de adjunto con host inaccesible | Use la IP del servidor en `--dart-define`; la app reescribe `/uploads/` |
+| La web carga pero no hay datos | `API_URL` incorrecta o CORS | Recompile con la IP correcta (o ajuste `webFallbackUrl`) y `CORS_ORIGINS` |
+| Las imagenes no cargan en Android | URL de adjunto con host inaccesible | Use la IP del servidor en `androidFallbackUrl` o en `--dart-define`; la app reescribe `/uploads/` |
 | Error `QUOTED_IDENTIFIER` en SQL | Scripts ejecutados sin `-I` | Ejecute `sqlcmd` con `-I` o use `npm run db:setup` |
 | El ticket no cierra | Falta la encuesta | Solo `CERRADO` se alcanza respondiendo la encuesta |
 | No llegan notificaciones | Socket bloqueado | Verifique firewall y que el token siga vigente |
@@ -296,8 +298,10 @@ nssm restart MacsaTicketsApi
 cd C:\Apps\ProyectoGrupoMacsa
 git pull
 flutter pub get
-flutter build web --release --dart-define=API_URL=http://192.168.1.50:3000
-flutter build apk --release --dart-define=API_URL=http://192.168.1.50:3000
+# El define es opcional en desarrollo (hay respaldo automatico por plataforma).
+# En produccion se recomienda fijar la URL real del servidor:
+flutter build web --release --dart-define=API_URL=http://<IP_SERVIDOR>:3000
+flutter build apk --release --dart-define=API_URL=http://<IP_SERVIDOR>:3000
 ```
 
 Si hay cambios de esquema, aplique los scripts SQL correspondientes antes de

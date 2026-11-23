@@ -30,6 +30,10 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Usuario> me() => _remote.me();
 
   @override
+  Future<Usuario> updateProfile(String nombreCompleto) =>
+      _remote.updateProfile(nombreCompleto: nombreCompleto);
+
+  @override
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,

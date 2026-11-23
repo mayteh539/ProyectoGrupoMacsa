@@ -99,40 +99,44 @@ Los modelos JSON se escriben a mano (sin `build_runner`).
 
 ## Configuracion de la API
 
-La URL se resuelve en `lib/core/config/app_config.dart`:
+La URL se resuelve en `lib/core/config/app_config.dart`. El parametro
+`--dart-define=API_URL` es **opcional**: si no se pasa, la app usa un respaldo
+automatico segun la plataforma:
 
 | Plataforma | URL por defecto |
 | --- | --- |
-| Web | `http://localhost:3000` |
-| Emulador Android | `http://10.0.2.2:3000` |
-| Otros | `http://localhost:3000` |
+| Web / Desktop | `http://localhost:3000` |
+| Android (APK en la red local) | `http://192.168.1.185:3000` |
 
-Para apuntar a otro servidor (dispositivo fisico o planta), use
-`--dart-define`:
+La misma URL alimenta `Dio`, Socket.io y las resoluciones de evidencias. Si el
+servidor cambia de IP (DHCP), recompile pasando el define:
 
 ```powershell
-flutter run --dart-define=API_URL=http://192.168.1.50:3000
+flutter build apk --release --dart-define=API_URL=http://<IP_NUEVA>:3000
 ```
-
-El valor tambien aplica a Socket.io y a las URLs de evidencias.
 
 ## Ejecucion
 
 ```powershell
 cd C:\Users\mayte\Documents\ProyectoGrupoMacsa
 flutter pub get
-flutter run -d chrome --dart-define=API_URL=http://localhost:3000
-flutter run -d <device-id> --dart-define=API_URL=http://192.168.1.50:3000
+flutter run -d edge
+flutter run -d chrome
+flutter run -d <device-id>
 ```
 
 ## Compilacion
 
 ```powershell
-# Web (build\web)
-flutter build web --release --dart-define=API_URL=http://192.168.1.50:3000
+# Web (build\web) - usa localhost:3000 por defecto
+flutter build web --release
 
 # Android (build\app\outputs\flutter-apk\app-release.apk)
-flutter build apk --release --dart-define=API_URL=http://192.168.1.50:3000
+# usa 192.168.1.185:3000 por defecto
+flutter build apk --release
+
+# Solo si la IP del servidor cambio:
+flutter build apk --release --dart-define=API_URL=http://<IP_NUEVA>:3000
 ```
 
 ## Calidad
@@ -142,16 +146,24 @@ flutter analyze    # 0 issues
 flutter test       # pruebas unitarias de formatters, validators, modelos
 ```
 
+## Camara y galeria
+
+`lib/core/services/photo_picker_service.dart` centraliza la captura:
+`ImageSource.camera` y `ImageSource.gallery`, compresion `imageQuality: 80` y
+`maxWidth: 1280`. En Web solo aparece "Seleccionar de galeria"; en Android e iOS
+aparecen ambas opciones. Los permisos Android estan declarados en
+`AndroidManifest.xml`. Si se genera el proyecto iOS, agregar en `Info.plist`
+`NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription` y
+`NSMicrophoneUsageDescription`.
+
+Los selectores de estados, prioridades, categorias de equipo y roles vienen de
+`GET /api/catalogos/tickets`; no hay listas fijas en la app.
+
 ## Usuarios demo
 
-| Usuario | Contrasena | Rol |
-| --- | --- | --- |
-| `admin` | `Macsa2026!` | ADMIN_IT |
-| `tecnico1` | `Tecnico2026!` | TECNICO_IT |
-| `tecnico2` | `Tecnico2026!` | TECNICO_IT |
-| `solicitante1` | `Solicitante2026!` | SOLICITANTE |
-| `solicitante2` | `Solicitante2026!` | SOLICITANTE |
-| `solicitante3` | `Solicitante2026!` | SOLICITANTE |
+Las cuentas demo se crean con `npm run seed:users` en la API y reciben una
+contrasena aleatoria que se imprime una sola vez. No hay contrasenas fijas en
+el repositorio ni en la documentacion.
 
 ## Flujo de un ticket
 

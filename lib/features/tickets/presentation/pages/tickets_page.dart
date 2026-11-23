@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/models/ticket_catalog.dart';
+import '../../../../core/providers/catalogs_provider.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../notifications/presentation/widgets/notifications_bell.dart';
 import '../../domain/entities/ticket.dart';
 import '../providers/tickets_provider.dart';
 import '../widgets/ticket_card.dart';
@@ -54,9 +57,9 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
   }
 
   Future<void> _openCreate() async {
-    final created = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const CreateTicketPage()),
-    );
+    final created = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const CreateTicketPage()));
     if (created == true) {
       await ref.read(ticketsProvider.notifier).refresh();
       ref.invalidate(ticketSummaryProvider);
@@ -66,10 +69,8 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
   void _openDetail(Ticket ticket) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => TicketDetailPage(
-          idTicket: ticket.idTicket,
-          folio: ticket.folio,
-        ),
+        builder: (_) =>
+            TicketDetailPage(idTicket: ticket.idTicket, folio: ticket.folio),
       ),
     );
   }
@@ -81,9 +82,24 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
     final summary = ref.watch(ticketSummaryProvider).value;
     final user = ref.watch(authProvider).user;
     final showSolicitante = user == null || !user.isSolicitante;
+    final estados =
+        ref.watch(ticketCatalogProvider).value?.activeEstados ??
+        const <CatalogOption>[];
+    final prioridades =
+        ref.watch(ticketCatalogProvider).value?.activePrioridades ??
+        const <CatalogOption>[];
 
     return Scaffold(
       appBar: AppBar(
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Image.asset(
+            'assets/images/imagenTicket.png',
+            width: 30,
+            height: 30,
+            fit: BoxFit.contain,
+          ),
+        ),
         title: const Text('Tickets'),
         actions: [
           IconButton(
@@ -94,13 +110,16 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
             },
             icon: const Icon(Icons.refresh_rounded),
           ),
+          const NotificationsBell(),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openCreate,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Nuevo ticket'),
-      ),
+      floatingActionButton: (user?.puedeCrearTicket ?? false)
+          ? FloatingActionButton.extended(
+              onPressed: _openCreate,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Nuevo ticket'),
+            )
+          : null,
       body: Column(
         children: [
           if (summary != null) _SummaryStrip(summary: summary),
@@ -108,6 +127,8 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
             searchController: _searchController,
             onSearch: _onSearch,
             filter: filter,
+            estados: estados,
+            prioridades: prioridades,
             onEstado: (value) =>
                 ref.read(ticketFilterProvider.notifier).setEstado(value),
             onPrioridad: (value) =>
@@ -119,7 +140,8 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
           ),
           Expanded(
             child: tickets.when(
-              loading: () => const AppLoadingView(message: 'Cargando tickets...'),
+              loading: () =>
+                  const AppLoadingView(message: 'Cargando tickets...'),
               error: (error, _) => AppErrorView(
                 message: error.toString(),
                 onRetry: () => ref.read(ticketsProvider.notifier).refresh(),
@@ -132,11 +154,13 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
                         ? 'Aun no hay tickets registrados. Crea el primero.'
                         : 'No hay tickets con los filtros seleccionados.',
                     icon: Icons.confirmation_number_outlined,
-                    action: FilledButton.icon(
-                      onPressed: _openCreate,
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Crear ticket'),
-                    ),
+                    action: (user?.puedeCrearTicket ?? false)
+                        ? FilledButton.icon(
+                            onPressed: _openCreate,
+                            icon: const Icon(Icons.add_rounded),
+                            label: const Text('Crear ticket'),
+                          )
+                        : null,
                   );
                 }
 
@@ -156,10 +180,14 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           child: Center(
                             child: data.hasMore
-                                ? const CircularProgressIndicator(strokeWidth: 2)
+                                ? const CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  )
                                 : Text(
                                     '${data.total} ticket(s) en total',
-                                    style: Theme.of(context).textTheme.bodySmall,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
                                   ),
                           ),
                         );
@@ -190,11 +218,36 @@ class _SummaryStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = [
-      _SummaryItem('Activos', summary.activos, const Color(0xFF1565C0), Icons.pending_actions_rounded),
-      _SummaryItem('Abiertos', summary.abiertos, const Color(0xFF1565C0), Icons.inbox_rounded),
-      _SummaryItem('En proceso', summary.enProceso, const Color(0xFFEF6C00), Icons.autorenew_rounded),
-      _SummaryItem('Resueltos', summary.resueltos, const Color(0xFF00897B), Icons.task_alt_rounded),
-      _SummaryItem('Cerrados', summary.cerrados, const Color(0xFF2E7D32), Icons.lock_outline_rounded),
+      _SummaryItem(
+        'Activos',
+        summary.activos,
+        const Color(0xFF1565C0),
+        Icons.pending_actions_rounded,
+      ),
+      _SummaryItem(
+        'Abiertos',
+        summary.abiertos,
+        const Color(0xFF1565C0),
+        Icons.inbox_rounded,
+      ),
+      _SummaryItem(
+        'En proceso',
+        summary.enProceso,
+        const Color(0xFFEF6C00),
+        Icons.autorenew_rounded,
+      ),
+      _SummaryItem(
+        'Resueltos',
+        summary.resueltos,
+        const Color(0xFF00897B),
+        Icons.task_alt_rounded,
+      ),
+      _SummaryItem(
+        'Cerrados',
+        summary.cerrados,
+        const Color(0xFF2E7D32),
+        Icons.lock_outline_rounded,
+      ),
     ];
 
     return SizedBox(
@@ -213,7 +266,8 @@ class _SummaryStrip extends StatelessWidget {
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.6),
+                color: Theme.of(context).colorScheme.outlineVariant
+                    .withValues(alpha: 0.6),
               ),
             ),
             child: Column(
@@ -271,6 +325,8 @@ class _Filters extends StatelessWidget {
     required this.searchController,
     required this.onSearch,
     required this.filter,
+    required this.estados,
+    required this.prioridades,
     required this.onEstado,
     required this.onPrioridad,
     required this.onReset,
@@ -279,18 +335,11 @@ class _Filters extends StatelessWidget {
   final TextEditingController searchController;
   final ValueChanged<String> onSearch;
   final TicketFilter filter;
+  final List<CatalogOption> estados;
+  final List<CatalogOption> prioridades;
   final ValueChanged<String?> onEstado;
   final ValueChanged<String?> onPrioridad;
   final VoidCallback onReset;
-
-  static const _estados = <String, String>{
-    'ABIERTO': 'Abierto',
-    'ASIGNADO': 'Asignado',
-    'EN_PROCESO': 'En proceso',
-    'RESUELTO': 'Resuelto',
-    'CERRADO': 'Cerrado',
-    'CANCELADO': 'Cancelado',
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -316,12 +365,16 @@ class _Filters extends StatelessWidget {
               PopupMenuButton<String?>(
                 tooltip: 'Prioridad',
                 onSelected: onPrioridad,
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: null, child: Text('Todas las prioridades')),
-                  PopupMenuItem(value: 'BAJA', child: Text('Baja')),
-                  PopupMenuItem(value: 'MEDIA', child: Text('Media')),
-                  PopupMenuItem(value: 'ALTA', child: Text('Alta')),
-                  PopupMenuItem(value: 'CRITICA', child: Text('Critica')),
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: null,
+                    child: Text('Todas las prioridades'),
+                  ),
+                  for (final opcion in prioridades)
+                    PopupMenuItem<String?>(
+                      value: opcion.clave,
+                      child: Text(opcion.etiqueta),
+                    ),
                 ],
                 icon: Icon(
                   Icons.flag_rounded,
@@ -349,11 +402,11 @@ class _Filters extends StatelessWidget {
                   selected: filter.estado == null,
                   onSelected: () => onEstado(null),
                 ),
-                ..._estados.entries.map(
-                  (entry) => _Chip(
-                    label: entry.value,
-                    selected: filter.estado == entry.key,
-                    onSelected: () => onEstado(entry.key),
+                ...estados.map(
+                  (opcion) => _Chip(
+                    label: opcion.etiqueta,
+                    selected: filter.estado == opcion.clave,
+                    onSelected: () => onEstado(opcion.clave),
                   ),
                 ),
               ],

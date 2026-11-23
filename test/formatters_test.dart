@@ -18,6 +18,12 @@ void main() {
       expect(iniciales('Ana'), 'A');
       expect(iniciales('   '), '?');
     });
+
+    test('siguienteCodigoEquipo sugiere el consecutivo con formato EQ-XXX', () {
+      expect(siguienteCodigoEquipo(const []), 'EQ-001');
+      expect(siguienteCodigoEquipo(const ['EQ-001', 'EQ-016']), 'EQ-017');
+      expect(siguienteCodigoEquipo(const ['EQ-099', 'sin-codigo']), 'EQ-100');
+    });
   });
 
   group('validators', () {
@@ -34,16 +40,13 @@ void main() {
 
   group('PagedResult', () {
     test('mapea datos y metadatos', () {
-      final result = PagedResult<int>.fromJson(
-        {
-          'data': [
-            {'valor': 1},
-            {'valor': 2},
-          ],
-          'meta': {'page': 1, 'limit': 20, 'total': 2, 'totalPages': 1},
-        },
-        (json) => json['valor'] as int,
-      );
+      final result = PagedResult<int>.fromJson({
+        'data': [
+          {'valor': 1},
+          {'valor': 2},
+        ],
+        'meta': {'page': 1, 'limit': 20, 'total': 2, 'totalPages': 1},
+      }, (json) => json['valor'] as int);
 
       expect(result.data, [1, 2]);
       expect(result.total, 2);

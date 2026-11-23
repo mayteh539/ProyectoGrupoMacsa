@@ -12,22 +12,23 @@ final assetsRepositoryProvider = Provider<AssetsRepository>((ref) {
   );
 });
 
-final assetsProvider =
-    AsyncNotifierProvider<AssetsNotifier, List<Equipo>>(AssetsNotifier.new);
+final assetsProvider = AsyncNotifierProvider<AssetsNotifier, List<Equipo>>(
+  AssetsNotifier.new,
+);
 
 class AssetsNotifier extends AsyncNotifier<List<Equipo>> {
   String _search = '';
   int? _idDepartamento;
 
+  int? get idDepartamento => _idDepartamento;
+
   @override
   Future<List<Equipo>> build() => _load();
 
   Future<List<Equipo>> _load() async {
-    final result = await ref.read(assetsRepositoryProvider).list(
-          search: _search,
-          idDepartamento: _idDepartamento,
-          limit: 100,
-        );
+    final result = await ref
+        .read(assetsRepositoryProvider)
+        .list(search: _search, idDepartamento: _idDepartamento, limit: 100);
     return result.data;
   }
 
@@ -52,7 +53,36 @@ class AssetsNotifier extends AsyncNotifier<List<Equipo>> {
     state = await AsyncValue.guard(_load);
     return equipo;
   }
+
+  Future<Equipo> updateAsset(int id, Map<String, dynamic> payload) async {
+    final equipo = await ref.read(assetsRepositoryProvider).update(id, payload);
+    state = await AsyncValue.guard(_load);
+    ref.invalidate(assetDetailProvider(id));
+    ref.invalidate(assetHistoryProvider(id));
+    return equipo;
+  }
+
+  Future<void> deleteAsset(int id) async {
+    await ref.read(assetsRepositoryProvider).delete(id);
+    state = await AsyncValue.guard(_load);
+  }
 }
+
+/// Equipos activos para el formulario de tickets (sin exponer el inventario).
+final equiposParaTicketProvider = FutureProvider<List<Equipo>>((ref) {
+  return ref.watch(assetsRepositoryProvider).listForTickets();
+});
+
+final assetDetailProvider = FutureProvider.family<Equipo, int>((ref, id) {
+  return ref.watch(assetsRepositoryProvider).getById(id);
+});
+
+final assetHistoryProvider = FutureProvider.family<List<EquipoHistorial>, int>((
+  ref,
+  id,
+) {
+  return ref.watch(assetsRepositoryProvider).getHistory(id);
+});
 
 final departamentosProvider = FutureProvider<List<Departamento>>((ref) {
   return ref.watch(assetsRepositoryProvider).getDepartamentos();

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_widgets.dart';
+import '../../../notifications/presentation/widgets/notifications_bell.dart';
+import '../../../users/presentation/widgets/admin_users_section.dart';
 import '../providers/auth_provider.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
@@ -36,7 +37,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 TextFormField(
                   controller: currentController,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Contrasena actual'),
+                  decoration: const InputDecoration(
+                    labelText: 'Contrasena actual',
+                  ),
                   validator: (value) =>
                       (value == null || value.isEmpty) ? 'Requerido' : null,
                 ),
@@ -56,7 +59,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 TextFormField(
                   controller: confirmController,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Confirmar contrasena'),
+                  decoration: const InputDecoration(
+                    labelText: 'Confirmar contrasena',
+                  ),
                   validator: (value) =>
                       value != newController.text ? 'No coincide' : null,
                 ),
@@ -84,11 +89,15 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     if (confirmed == true) {
       setState(() => _saving = true);
       try {
-        await ref.read(authRepositoryProvider).changePassword(
+        await ref
+            .read(authRepositoryProvider)
+            .changePassword(
               currentPassword: currentController.text,
               newPassword: newController.text,
             );
-        if (mounted) showAppSnackBar(context, 'Contrasena actualizada correctamente');
+        if (mounted) {
+          showAppSnackBar(context, 'Contrasena actualizada correctamente');
+        }
       } catch (error) {
         if (mounted) showAppSnackBar(context, error.toString(), error: true);
       } finally {
@@ -99,6 +108,70 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     currentController.dispose();
     newController.dispose();
     confirmController.dispose();
+  }
+
+  Future<void> _editNombre() async {
+    final nameController = TextEditingController(
+      text: ref.read(authProvider).user?.nombreCompleto ?? '',
+    );
+    final formKey = GlobalKey<FormState>();
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Editar nombre'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: nameController,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Nombre completo',
+              hintText: 'Ej. Administrador de IT',
+            ),
+            validator: (value) {
+              final text = value?.trim() ?? '';
+              if (text.length < 2) {
+                return 'Escribe al menos 2 caracteres';
+              }
+              return null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.pop(dialogContext, true);
+              }
+            },
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+
+    if (saved == true) {
+      setState(() => _saving = true);
+      try {
+        await ref
+            .read(authProvider.notifier)
+            .updateProfile(nameController.text.trim());
+        if (mounted) {
+          showAppSnackBar(context, 'Nombre actualizado correctamente');
+        }
+      } catch (error) {
+        if (mounted) showAppSnackBar(context, error.toString(), error: true);
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+    }
+
+    nameController.dispose();
   }
 
   Future<void> _logout() async {
@@ -132,13 +205,23 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final colorScheme = theme.colorScheme;
 
     if (user == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mi perfil')),
+      appBar: AppBar(
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Image.asset(
+            'assets/images/imagenTicket.png',
+            width: 30,
+            height: 30,
+            fit: BoxFit.contain,
+          ),
+        ),
+        title: const Text('Mi perfil'),
+        actions: const [NotificationsBell()],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -147,15 +230,16 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               padding: const EdgeInsets.all(20),
               child: Column(
                 children: [
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundColor: AppTheme.seed.withValues(alpha: 0.12),
-                    child: Text(
-                      iniciales(user.nombreCompleto),
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.seed,
+                  Container(
+                    width: 84,
+                    height: 84,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white,
+                      border: Border.all(color: colorScheme.outlineVariant),
+                      image: const DecorationImage(
+                        image: AssetImage('assets/images/Grupomacsa.png'),
+                        fit: BoxFit.contain,
                       ),
                     ),
                   ),
@@ -174,21 +258,28 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: AppTheme.seed.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      user.rolLabel,
-                      style: const TextStyle(
-                        color: AppTheme.seed,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
+                  const SizedBox(height: 12),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _PerfilChip(
+                        icon: Icons.person_rounded,
+                        label: 'Nombre',
+                        value: user.nombreCompleto,
                       ),
-                    ),
+                      _PerfilChip(
+                        icon: Icons.badge_outlined,
+                        label: 'Rol',
+                        value: user.rolLabel,
+                      ),
+                      _PerfilChip(
+                        icon: Icons.apartment_rounded,
+                        label: 'Departamento',
+                        value: user.departamento,
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -200,6 +291,16 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             icon: Icons.badge_outlined,
             child: Column(
               children: [
+                InfoRow(
+                  label: 'Nombre',
+                  value: user.nombreCompleto,
+                  icon: Icons.person_rounded,
+                ),
+                InfoRow(
+                  label: 'Rol',
+                  value: user.rolLabel,
+                  icon: Icons.badge_outlined,
+                ),
                 InfoRow(
                   label: 'Departamento',
                   value: user.departamento,
@@ -225,6 +326,19 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   value: formatFecha(user.ultimoAcceso),
                   icon: Icons.login_rounded,
                 ),
+                if (!user.isAdmin) ...[
+                  const Divider(),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.edit_outlined),
+                    title: const Text('Editar nombre'),
+                    subtitle: const Text(
+                      'Actualiza el nombre mostrado en tu perfil',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: _saving ? null : _editNombre,
+                  ),
+                ],
               ],
             ),
           ),
@@ -256,12 +370,61 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               ],
             ),
           ),
+          if (user.puedeGestionarUsuarios) ...[
+            const SizedBox(height: 16),
+            const AdminUsersSection(),
+          ],
           const SizedBox(height: 24),
           Center(
             child: Text(
               'Macsa Tickets · v1.0.0',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PerfilChip extends StatelessWidget {
+  const _PerfilChip({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width - 80,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: colorScheme.onPrimaryContainer),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              '$label: $value',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: colorScheme.onPrimaryContainer,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
               ),
             ),
           ),

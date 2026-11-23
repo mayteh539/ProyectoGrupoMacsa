@@ -2,6 +2,7 @@ import '../../../../core/models/paged_result.dart';
 import '../../../../core/models/upload_file.dart';
 import '../../../auth/domain/entities/usuario.dart';
 import '../entities/categoria.dart';
+import '../entities/system_activity.dart';
 import '../entities/ticket.dart';
 
 abstract class TicketsRepository {
@@ -25,13 +26,19 @@ abstract class TicketsRepository {
 
   Future<TicketDetail> assign(int id, int idTecnico, {String? observacion});
 
-  Future<TicketDetail> changeStatus(int id, String estado, {String? observacion});
+  Future<TicketDetail> changeStatus(
+    int id,
+    String estado, {
+    String? observacion,
+  });
 
   Future<TicketDetail> addNote(int id, String observacion);
 
   Future<TicketDetail> addAttachment(int id, UploadFile imagen);
 
   Future<TicketSummary> getSummary();
+
+  Future<SystemActivity> getActivity();
 
   Future<List<Categoria>> getCategorias();
 

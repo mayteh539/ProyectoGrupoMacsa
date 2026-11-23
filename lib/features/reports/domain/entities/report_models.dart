@@ -1,3 +1,7 @@
+import 'package:intl/intl.dart';
+
+import '../../../tickets/domain/entities/ticket.dart';
+
 class DashboardSummary {
   const DashboardSummary({
     required this.totalTickets,
@@ -123,4 +127,354 @@ class TrendPoint {
   final String dia;
   final int total;
   final int atendidos;
+}
+
+/// Filtros aplicables al informe. `idDepartamento` se filtra en cliente porque
+/// el endpoint `/tickets` todavia no expone ese parametro; el resto se envia
+/// al servidor para no traer datos innecesarios.
+class ReportFilter {
+  const ReportFilter({
+    this.desde,
+    this.hasta,
+    this.estado,
+    this.idDepartamento,
+    this.departamentoNombre,
+    this.prioridad,
+    this.idTecnico,
+    this.tecnicoNombre,
+  });
+
+  final DateTime? desde;
+  final DateTime? hasta;
+  final String? estado;
+  final int? idDepartamento;
+  final String? departamentoNombre;
+  final String? prioridad;
+  final int? idTecnico;
+  final String? tecnicoNombre;
+
+  bool get tieneFiltros =>
+      desde != null ||
+      hasta != null ||
+      estado != null ||
+      idDepartamento != null ||
+      prioridad != null ||
+      idTecnico != null;
+
+  Map<String, dynamic> toQueryParameters() {
+    final query = <String, dynamic>{};
+    if (estado != null) query['estado'] = estado;
+    if (prioridad != null) query['prioridad'] = prioridad;
+    if (idTecnico != null) query['id_tecnico'] = idTecnico;
+    if (desde != null) {
+      query['desde'] = DateFormat('yyyy-MM-dd').format(desde!);
+    }
+    if (hasta != null) {
+      query['hasta'] = DateFormat('yyyy-MM-dd').format(hasta!);
+    }
+    return query;
+  }
+
+  ReportFilter copyWith({
+    DateTime? desde,
+    DateTime? hasta,
+    String? estado,
+    int? idDepartamento,
+    String? departamentoNombre,
+    String? prioridad,
+    int? idTecnico,
+    String? tecnicoNombre,
+    bool clearDesde = false,
+    bool clearHasta = false,
+    bool clearEstado = false,
+    bool clearDepartamento = false,
+    bool clearPrioridad = false,
+    bool clearTecnico = false,
+  }) {
+    return ReportFilter(
+      desde: clearDesde ? null : (desde ?? this.desde),
+      hasta: clearHasta ? null : (hasta ?? this.hasta),
+      estado: clearEstado ? null : (estado ?? this.estado),
+      idDepartamento: clearDepartamento
+          ? null
+          : (idDepartamento ?? this.idDepartamento),
+      departamentoNombre: clearDepartamento
+          ? null
+          : (departamentoNombre ?? this.departamentoNombre),
+      prioridad: clearPrioridad ? null : (prioridad ?? this.prioridad),
+      idTecnico: clearTecnico ? null : (idTecnico ?? this.idTecnico),
+      tecnicoNombre:
+          clearTecnico ? null : (tecnicoNombre ?? this.tecnicoNombre),
+    );
+  }
+}
+
+/// Instantanea de los tickets que cumplen los filtros. Tanto la vista previa
+/// como los archivos exportados se construyen a partir de esta clase para que
+/// nunca puedan descuadrarse.
+class ReportSnapshot {
+  const ReportSnapshot({
+    required this.tickets,
+    required this.porEstado,
+    required this.porPrioridad,
+    required this.porCategoria,
+    required this.porDepartamento,
+    required this.porCentroCosto,
+    required this.topEquipos,
+    required this.topRequesters,
+    required this.tiemposResolucion,
+    required this.satisfaccion,
+    required this.resumen,
+    required this.totalesPorEstado,
+    required this.estados,
+    required this.prioridades,
+  });
+
+  final List<Ticket> tickets;
+  final List<CountByKey> porEstado;
+  final List<CountByKey> porPrioridad;
+  final List<CountByKey> porCategoria;
+  final List<CountByKey> porDepartamento;
+  final List<CountByKey> porCentroCosto;
+  final List<TopEquipment> topEquipos;
+  final List<TopRequester> topRequesters;
+  final List<ResolutionTime> tiemposResolucion;
+  final SatisfactionSummary satisfaccion;
+  final DashboardSummary resumen;
+  final Map<String, int> totalesPorEstado;
+
+  /// Codigos observados en los datos; el catalogo remoto se usa cuando esta
+  /// disponible para incluir tambien opciones sin tickets.
+  final List<String> estados;
+  final List<String> prioridades;
+
+  factory ReportSnapshot.fromTickets(List<Ticket> tickets) {
+    final totalesPorEstado = <String, int>{};
+    for (final ticket in tickets) {
+      totalesPorEstado[ticket.estado] =
+          (totalesPorEstado[ticket.estado] ?? 0) + 1;
+    }
+    final estados = totalesPorEstado.keys.toList();
+    final prioridades = _countBy(tickets, (ticket) => ticket.prioridad).keys.toList();
+
+    final encuestas = tickets
+        .where((ticket) => ticket.nivelSatisfaccion != null)
+        .toList();
+    final promedioSatisfaccion = encuestas.isEmpty
+        ? null
+        : encuestas
+                .map((ticket) => ticket.nivelSatisfaccion!)
+                .reduce((a, b) => a + b) /
+            encuestas.length;
+    final resueltosConTiempo = tickets
+        .where(
+          (ticket) =>
+              ticket.minutosResolucion != null &&
+              (ticket.estado == 'RESUELTO' || ticket.estado == 'CERRADO'),
+        )
+        .toList();
+    final promedioMinutos = resueltosConTiempo.isEmpty
+        ? null
+        : resueltosConTiempo
+                .map((ticket) => ticket.minutosResolucion!)
+                .reduce((a, b) => a + b) /
+            resueltosConTiempo.length;
+
+    final now = DateTime.now();
+    final hoy = DateTime(now.year, now.month, now.day);
+    final inicioSemana = hoy.subtract(Duration(days: hoy.weekday - 1));
+    final inicioMes = DateTime(now.year, now.month);
+
+    return ReportSnapshot(
+      tickets: tickets,
+      porEstado: _sortedCounts(totalesPorEstado),
+      porPrioridad: _sortedCounts(
+        _countBy(tickets, (ticket) => ticket.prioridad),
+      ),
+      porCategoria: _sortedCounts(
+        _countBy(tickets, (ticket) => ticket.nombreCategoria),
+      ),
+      porDepartamento: _sortedCounts(
+        _countBy(tickets, (ticket) => ticket.nombreDepartamento),
+      ),
+      porCentroCosto: _sortedCounts(
+        _countBy(tickets, (ticket) => ticket.areaCentroCostoLabel),
+      ),
+      topEquipos: _topEquipos(tickets),
+      topRequesters: _topRequesters(tickets),
+      tiemposResolucion: _tiemposResolucion(resueltosConTiempo),
+      satisfaccion: SatisfactionSummary(
+        totalEncuestas: encuestas.length,
+        promedioSatisfaccion: promedioSatisfaccion,
+        solucionados:
+            tickets.where((ticket) => ticket.solucionoProblema == true).length,
+        noSolucionados:
+            tickets.where((ticket) => ticket.solucionoProblema == false).length,
+        distribucion: _sortedCounts(
+          _countBy(
+            encuestas,
+            (ticket) => '${ticket.nivelSatisfaccion}',
+            const ['1', '2', '3', '4', '5'],
+          ),
+        ),
+      ),
+      resumen: DashboardSummary(
+        totalTickets: tickets.length,
+        abiertos: totalesPorEstado['ABIERTO'] ?? 0,
+        asignados: totalesPorEstado['ASIGNADO'] ?? 0,
+        enProceso: totalesPorEstado['EN_PROCESO'] ?? 0,
+        resueltos: totalesPorEstado['RESUELTO'] ?? 0,
+        cerrados: totalesPorEstado['CERRADO'] ?? 0,
+        cancelados: totalesPorEstado['CANCELADO'] ?? 0,
+        creadosHoy: _creadosDesde(tickets, hoy),
+        creadosSemana: _creadosDesde(tickets, inicioSemana),
+        creadosMes: _creadosDesde(tickets, inicioMes),
+        totalEncuestas: encuestas.length,
+        pendientesEncuesta: tickets
+            .where(
+              (ticket) =>
+                  ticket.estado == 'RESUELTO' && ticket.idEncuesta == null,
+            )
+            .length,
+        promedioMinutosResolucion: promedioMinutos,
+        promedioSatisfaccion: promedioSatisfaccion,
+      ),
+      totalesPorEstado: totalesPorEstado,
+      estados: estados,
+      prioridades: prioridades,
+    );
+  }
+
+  static int _creadosDesde(List<Ticket> tickets, DateTime desde) {
+    return tickets.where((ticket) {
+      final fecha = DateTime.tryParse(ticket.fechaCreacion)?.toLocal();
+      return fecha != null && !fecha.isBefore(desde);
+    }).length;
+  }
+
+  static Map<String, int> _countBy(
+    List<Ticket> tickets,
+    String Function(Ticket) keyOf, [
+    List<String>? keys,
+  ]) {
+    final counts = <String, int>{for (final key in keys ?? const <String>[]) key: 0};
+    for (final ticket in tickets) {
+      final key = keyOf(ticket);
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  static List<CountByKey> _sortedCounts(Map<String, int> counts) {
+    final entries = counts.entries.where((entry) => entry.value > 0).toList();
+    entries.sort((a, b) {
+      final comparator = b.value.compareTo(a.value);
+      return comparator != 0 ? comparator : a.key.compareTo(b.key);
+    });
+    return entries
+        .map((entry) => CountByKey(clave: entry.key, total: entry.value))
+        .toList();
+  }
+
+  static List<TopEquipment> _topEquipos(List<Ticket> tickets) {
+    final groups = <int, List<Ticket>>{};
+    for (final ticket in tickets) {
+      groups.putIfAbsent(ticket.idEquipo, () => []).add(ticket);
+    }
+    final items = groups.entries.map((entry) {
+      final first = entry.value.first;
+      return TopEquipment(
+        idEquipo: first.idEquipo,
+        codigoActivo: first.codigoActivo,
+        nombreEquipo: first.nombreEquipo,
+        categoria: first.categoriaEquipo,
+        nombreDepartamento: first.nombreDepartamento,
+        totalTickets: entry.value.length,
+        abiertos: entry.value
+            .where(
+              (ticket) =>
+                  ticket.estado == 'ABIERTO' ||
+                  ticket.estado == 'ASIGNADO' ||
+                  ticket.estado == 'EN_PROCESO',
+            )
+            .length,
+        cerrados: entry.value
+            .where(
+              (ticket) =>
+                  ticket.estado == 'RESUELTO' || ticket.estado == 'CERRADO',
+            )
+            .length,
+      );
+    }).toList();
+    items.sort((a, b) {
+      final comparator = b.totalTickets.compareTo(a.totalTickets);
+      return comparator != 0
+          ? comparator
+          : a.nombreEquipo.compareTo(b.nombreEquipo);
+    });
+    return items.take(10).toList();
+  }
+
+  static List<TopRequester> _topRequesters(List<Ticket> tickets) {
+    final groups = <int, List<Ticket>>{};
+    for (final ticket in tickets) {
+      groups.putIfAbsent(ticket.idSolicitante, () => []).add(ticket);
+    }
+    final items = groups.entries.map((entry) {
+      final first = entry.value.first;
+      return TopRequester(
+        idUsuario: first.idSolicitante,
+        nombreCompleto: first.solicitante,
+        usuario: first.usuarioSolicitante,
+        nombreDepartamento: first.nombreDepartamento,
+        totalTickets: entry.value.length,
+        abiertos: entry.value
+            .where(
+              (ticket) =>
+                  ticket.estado == 'ABIERTO' ||
+                  ticket.estado == 'ASIGNADO' ||
+                  ticket.estado == 'EN_PROCESO',
+            )
+            .length,
+      );
+    }).toList();
+    items.sort((a, b) {
+      final comparator = b.totalTickets.compareTo(a.totalTickets);
+      return comparator != 0
+          ? comparator
+          : a.nombreCompleto.compareTo(b.nombreCompleto);
+    });
+    return items.take(10).toList();
+  }
+
+  static List<ResolutionTime> _tiemposResolucion(List<Ticket> tickets) {
+    final groups = <String, List<Ticket>>{};
+    for (final ticket in tickets) {
+      final key = '${ticket.idTecnicoAsignado ?? 0}|${ticket.nombreCategoria}';
+      groups.putIfAbsent(key, () => []).add(ticket);
+    }
+    final items = groups.entries.map((entry) {
+      final first = entry.value.first;
+      final promedio = entry.value
+              .map((ticket) => ticket.minutosResolucion!)
+              .reduce((a, b) => a + b) /
+          entry.value.length;
+      return ResolutionTime(
+        idTecnicoAsignado: first.idTecnicoAsignado ?? 0,
+        tecnico: first.tecnico?.isNotEmpty == true
+            ? first.tecnico!
+            : 'Sin asignar',
+        nombreCategoria: first.nombreCategoria,
+        resueltos: entry.value.length,
+        promedioMinutos: promedio,
+      );
+    }).toList();
+    items.sort((a, b) {
+      final comparator = (b.promedioMinutos ?? 0).compareTo(
+        a.promedioMinutos ?? 0,
+      );
+      return comparator != 0 ? comparator : a.tecnico.compareTo(b.tecnico);
+    });
+    return items;
+  }
 }

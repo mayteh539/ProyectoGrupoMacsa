@@ -1,3 +1,4 @@
+import '../../../tickets/domain/entities/ticket.dart';
 import '../entities/report_models.dart';
 
 abstract class ReportsRepository {
@@ -11,4 +12,11 @@ abstract class ReportsRepository {
   Future<List<ResolutionTime>> getResolutionTimes();
   Future<SatisfactionSummary> getSatisfaction();
   Future<List<TrendPoint>> getTrend({int days = 30});
+  Future<List<int>> exportCsv();
+  Future<List<Ticket>> getTicketsForReport(ReportFilter filter);
+  Future<List<Ticket>> getTicketsForDashboard({
+    required DateTime desde,
+    required DateTime hasta,
+    int? idDepartamento,
+  });
 }

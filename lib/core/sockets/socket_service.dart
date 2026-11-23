@@ -19,6 +19,11 @@ class TicketSocketEvent {
         return 'Ticket $folio asignado';
       case 'ticket:actualizado':
         return 'Ticket $folio actualizado';
+      case 'notificacion:nueva':
+        final titulo = payload['titulo'];
+        return titulo is String && titulo.isNotEmpty
+            ? titulo
+            : 'Nueva notificacion';
       default:
         return 'Actualizacion de $folio';
     }
@@ -63,6 +68,7 @@ class SocketService {
     bind('ticket:creado');
     bind('ticket:asignado');
     bind('ticket:actualizado');
+    bind('notificacion:nueva');
 
     socket.connect();
     _socket = socket;

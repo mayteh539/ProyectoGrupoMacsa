@@ -45,17 +45,32 @@ class _TimelineTile extends StatelessWidget {
   ({IconData icon, Color color}) get _style {
     switch (entry.accion) {
       case 'CREACION':
-        return (icon: Icons.add_circle_outline_rounded, color: const Color(0xFF1565C0));
+        return (
+          icon: Icons.add_circle_outline_rounded,
+          color: const Color(0xFF1565C0),
+        );
       case 'ASIGNACION':
-        return (icon: Icons.assignment_ind_outlined, color: const Color(0xFF6A1B9A));
+        return (
+          icon: Icons.assignment_ind_outlined,
+          color: const Color(0xFF6A1B9A),
+        );
       case 'CAMBIO_ESTADO':
         return (icon: Icons.swap_horiz_rounded, color: const Color(0xFFEF6C00));
       case 'NOTA':
-        return (icon: Icons.sticky_note_2_outlined, color: const Color(0xFF00897B));
+        return (
+          icon: Icons.sticky_note_2_outlined,
+          color: const Color(0xFF00897B),
+        );
       case 'ADJUNTO':
-        return (icon: Icons.attach_file_rounded, color: const Color(0xFF546E7A));
+        return (
+          icon: Icons.attach_file_rounded,
+          color: const Color(0xFF546E7A),
+        );
       case 'ENCUESTA':
-        return (icon: Icons.star_outline_rounded, color: const Color(0xFFF9A825));
+        return (
+          icon: Icons.star_outline_rounded,
+          color: const Color(0xFFF9A825),
+        );
       default:
         return (icon: Icons.history_rounded, color: const Color(0xFF546E7A));
     }
@@ -89,7 +104,9 @@ class _TimelineTile extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: style.color.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
-                    border: Border.all(color: style.color.withValues(alpha: 0.5)),
+                    border: Border.all(
+                      color: style.color.withValues(alpha: 0.5),
+                    ),
                   ),
                   child: Icon(style.icon, size: 16, color: style.color),
                 ),
@@ -164,13 +181,16 @@ class _TimelineTile extends StatelessWidget {
                       ],
                     ),
                   ],
-                  if (entry.observacion != null && entry.observacion!.isNotEmpty) ...[
+                  if (entry.observacion != null &&
+                      entry.observacion!.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                        color: colorScheme.surfaceContainerHighest.withValues(
+                          alpha: 0.5,
+                        ),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(

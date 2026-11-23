@@ -10,9 +10,15 @@ class ApiClient {
 
   final Dio _dio;
 
-  Future<dynamic> get(String path, {Map<String, dynamic>? queryParameters}) async {
+  Future<dynamic> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+  }) async {
     try {
-      final response = await _dio.get<dynamic>(path, queryParameters: queryParameters);
+      final response = await _dio.get<dynamic>(
+        path,
+        queryParameters: queryParameters,
+      );
       return response.data;
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
@@ -41,6 +47,23 @@ class ApiClient {
     try {
       final response = await _dio.delete<dynamic>(path);
       return response.data;
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  /// Descarga un archivo binario (por ejemplo, el informe CSV).
+  Future<List<int>> getBytes(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        path,
+        queryParameters: queryParameters,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return response.data ?? <int>[];
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }

@@ -40,8 +40,28 @@ String formatBytes(int? bytes) {
 }
 
 String iniciales(String nombre) {
-  final partes = nombre.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  final partes = nombre
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((p) => p.isNotEmpty)
+      .toList();
   if (partes.isEmpty) return '?';
   if (partes.length == 1) return partes.first.substring(0, 1).toUpperCase();
-  return '${partes.first.substring(0, 1)}${partes.last.substring(0, 1)}'.toUpperCase();
+  return '${partes.first.substring(0, 1)}${partes.last.substring(0, 1)}'
+      .toUpperCase();
+}
+
+String siguienteCodigoEquipo(Iterable<String> codigosExistentes) {
+  final patron = RegExp(r'^EQ-(\d+)$', caseSensitive: false);
+  var consecutivo = 0;
+
+  for (final codigo in codigosExistentes) {
+    final coincidencia = patron.firstMatch(codigo.trim());
+    final numero = int.tryParse(coincidencia?.group(1) ?? '');
+    if (numero != null && numero > consecutivo) {
+      consecutivo = numero;
+    }
+  }
+
+  return 'EQ-${(consecutivo + 1).toString().padLeft(3, '0')}';
 }

@@ -7,12 +7,14 @@ import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/profile_page.dart';
 import '../../features/auth/presentation/pages/splash_page.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../../features/employees/presentation/pages/empleados_page.dart';
 import '../../features/reports/presentation/pages/dashboard_page.dart';
 import '../../features/reports/presentation/pages/reports_page.dart';
 import '../../features/survey/presentation/pages/survey_page.dart';
 import '../../features/tickets/presentation/pages/create_ticket_page.dart';
 import '../../features/tickets/presentation/pages/ticket_detail_page.dart';
 import '../../features/tickets/presentation/pages/tickets_page.dart';
+import '../widgets/startup_error_page.dart';
 import 'app_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -27,7 +29,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       final auth = ref.read(authProvider);
       final location = state.matchedLocation;
 
-      if (auth.status == AuthStatus.initial || auth.status == AuthStatus.checking) {
+      if (auth.status == AuthStatus.failed) {
+        return location == '/error' ? null : '/error';
+      }
+
+      if (auth.status == AuthStatus.initial ||
+          auth.status == AuthStatus.checking) {
         return location == '/splash' ? null : '/splash';
       }
 
@@ -35,26 +42,35 @@ final routerProvider = Provider<GoRouter>((ref) {
         return location == '/login' ? null : '/login';
       }
 
-      if (location == '/login' || location == '/splash') {
+      if (location == '/login' ||
+          location == '/splash' ||
+          location == '/error') {
         return '/tickets';
       }
 
       final user = auth.user;
-      final restricted = location == '/dashboard' || location == '/reportes';
-      if (restricted && !(user?.puedeVerReportes ?? false)) {
+      if ((location == '/dashboard' || location == '/reportes') &&
+          !(user?.puedeVerReportes ?? false)) {
+        return '/tickets';
+      }
+      if (location == '/equipos' && !(user?.puedeVerEquipos ?? false)) {
+        return '/tickets';
+      }
+      if (location == '/empleados' && !(user?.puedeGestionarEmpleados ?? false)) {
+        return '/tickets';
+      }
+      if (location == '/tickets/nuevo' && !(user?.puedeCrearTicket ?? false)) {
         return '/tickets';
       }
 
       return null;
     },
     routes: [
+      GoRoute(path: '/splash', builder: (context, state) => const SplashPage()),
+      GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(
-        path: '/splash',
-        builder: (context, state) => const SplashPage(),
-      ),
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginPage(),
+        path: '/error',
+        builder: (context, state) => const StartupErrorPage(),
       ),
       GoRoute(
         path: '/tickets/nuevo',
@@ -113,6 +129,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/equipos',
                 builder: (context, state) => const AssetsPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/empleados',
+                builder: (context, state) => const EmpleadosPage(),
               ),
             ],
           ),

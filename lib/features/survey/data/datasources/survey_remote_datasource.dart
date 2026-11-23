@@ -10,7 +10,9 @@ class SurveyRemoteDataSource {
     try {
       final response = await _client.get('/encuestas/$idTicket');
       final data = Map<String, dynamic>.from(response as Map);
-      return EncuestaModel.fromJson(Map<String, dynamic>.from(data['survey'] as Map));
+      return EncuestaModel.fromJson(
+        Map<String, dynamic>.from(data['survey'] as Map),
+      );
     } catch (_) {
       return null;
     }
@@ -32,6 +34,8 @@ class SurveyRemoteDataSource {
       },
     );
     final data = Map<String, dynamic>.from(response as Map);
-    return EncuestaModel.fromJson(Map<String, dynamic>.from(data['survey'] as Map));
+    return EncuestaModel.fromJson(
+      Map<String, dynamic>.from(data['survey'] as Map),
+    );
   }
 }

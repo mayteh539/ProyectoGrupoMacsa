@@ -6,7 +6,11 @@ class Validators {
     return null;
   }
 
-  static String? minLength(String? value, int length, [String field = 'Este campo']) {
+  static String? minLength(
+    String? value,
+    int length, [
+    String field = 'Este campo',
+  ]) {
     if (value == null || value.trim().length < length) {
       return '$field debe tener al menos $length caracteres';
     }

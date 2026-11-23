@@ -1,3 +1,5 @@
+import '../../../../core/constants/roles.dart';
+
 class Usuario {
   const Usuario({
     required this.idUsuario,
@@ -12,6 +14,11 @@ class Usuario {
     this.telefono,
     this.fechaCreacion,
     this.ultimoAcceso,
+    this.idEmpleado,
+    this.empleadoNombre,
+    this.puesto,
+    this.areaCentroCosto,
+    this.esPersonalIt,
   });
 
   final int idUsuario;
@@ -27,23 +34,36 @@ class Usuario {
   final String? fechaCreacion;
   final String? ultimoAcceso;
 
-  bool get isAdmin => rol == 'ADMIN_IT';
-  bool get isTecnico => rol == 'TECNICO_IT';
-  bool get isSolicitante => rol == 'SOLICITANTE';
-  bool get puedeVerReportes => isAdmin || isTecnico;
+  /// Datos heredados del maestro de empleados (pueden faltar en cuentas legacy).
+  final int? idEmpleado;
+  final String? empleadoNombre;
+  final String? puesto;
+  final String? areaCentroCosto;
+  final bool? esPersonalIt;
 
-  String get rolLabel {
-    switch (rol) {
-      case 'ADMIN_IT':
-        return 'Administrador de IT';
-      case 'TECNICO_IT':
-        return 'Tecnico de IT';
-      case 'SOLICITANTE':
-        return 'Solicitante';
-      default:
-        return rol;
-    }
-  }
+  bool get isAdmin => rol == AppRoles.admin;
+  bool get isTecnico => rol == AppRoles.tecnico;
+  bool get isSolicitante => rol == AppRoles.solicitante;
+
+  /// Dashboard y reportes son exclusivos del administrador.
+  bool get puedeVerReportes => isAdmin;
+
+  /// El inventario de equipos se muestra a tecnico y administrador.
+  bool get puedeVerEquipos => isAdmin || isTecnico;
+
+  /// Crear tickets: empleado y administrador (control total).
+  bool get puedeCrearTicket => isAdmin || isSolicitante;
+
+  bool get puedeAsignarTicket => isAdmin;
+  bool get puedeGestionarEquipos => isAdmin;
+  bool get puedeGestionarUsuarios => isAdmin;
+  bool get puedeGestionarEmpleados => isAdmin;
+
+  /// True solo cuando el backend confirmo que la cuenta viene de un empleado
+  /// marcado como Equipo de IT. `null` significa "dato no disponible".
+  bool? get esEquipoIT => esPersonalIt;
+
+  String get rolLabel => AppRoles.label(rol);
 }
 
 class AuthSession {

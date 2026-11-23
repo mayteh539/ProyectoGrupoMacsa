@@ -1,15 +1,15 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 
-import '../../../../core/models/upload_file.dart';
+import '../../../../core/services/photo_picker_service.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/domain/entities/usuario.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../notifications/presentation/widgets/notifications_bell.dart';
 import '../../../survey/presentation/pages/survey_page.dart';
 import '../../domain/entities/ticket.dart';
 import '../providers/tickets_provider.dart';
@@ -26,7 +26,7 @@ class TicketDetailPage extends ConsumerStatefulWidget {
 }
 
 class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
-  final _picker = ImagePicker();
+  final _photoPicker = PhotoPickerService();
   bool _busy = false;
 
   void _notify(String message, {bool error = false}) {
@@ -110,11 +110,9 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
     if (confirmed == true) {
       try {
         await _run(
-          () => ref.read(ticketActionsProvider).assign(
-                ticket.idTicket,
-                selected,
-                observacion: observacion.text,
-              ),
+          () => ref
+              .read(ticketActionsProvider)
+              .assign(ticket.idTicket, selected, observacion: observacion.text),
         );
         _notify('Ticket asignado correctamente');
       } catch (error) {
@@ -167,7 +165,9 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
     if (confirmed == true) {
       try {
         await _run(
-          () => ref.read(ticketActionsProvider).changeStatus(
+          () => ref
+              .read(ticketActionsProvider)
+              .changeStatus(
                 ticket.idTicket,
                 estado,
                 observacion: observacion.text,
@@ -220,7 +220,10 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
         _notify('La nota no puede estar vacia', error: true);
       } else {
         try {
-          await _run(() => ref.read(ticketActionsProvider).addNote(ticket.idTicket, text));
+          await _run(
+            () =>
+                ref.read(ticketActionsProvider).addNote(ticket.idTicket, text),
+          );
           _notify('Nota registrada en el historial');
         } catch (error) {
           _notify(error.toString(), error: true);
@@ -230,31 +233,26 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
     observacion.dispose();
   }
 
-  Future<void> _addAttachment(Ticket ticket, ImageSource source) async {
+  Future<void> _addAttachment(Ticket ticket, PhotoSource source) async {
     try {
-      final picked = await _picker.pickImage(
-        source: source,
-        imageQuality: 72,
-        maxWidth: 1600,
-      );
-      if (picked == null) return;
-      final bytes = await picked.readAsBytes();
+      final imagen = await _photoPicker.pick(source);
+      if (imagen == null) return;
       await _run(
-        () => ref.read(ticketActionsProvider).addAttachment(
-              ticket.idTicket,
-              UploadFile(name: picked.name, bytes: bytes),
-            ),
+        () => ref
+            .read(ticketActionsProvider)
+            .addAttachment(ticket.idTicket, imagen),
       );
       _notify('Evidencia adjuntada correctamente');
     } catch (error) {
-      _notify('No se pudo adjuntar la imagen: $error', error: true);
+      _notify(PhotoPickerService.errorMessage(error, source), error: true);
     }
   }
 
   Future<void> _openSurvey(Ticket ticket) async {
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => SurveyPage(idTicket: ticket.idTicket, folio: ticket.folio),
+        builder: (_) =>
+            SurveyPage(idTicket: ticket.idTicket, folio: ticket.folio),
       ),
     );
     if (result == true) {
@@ -304,6 +302,9 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
   Widget build(BuildContext context) {
     final detail = ref.watch(ticketDetailProvider(widget.idTicket));
     final user = ref.watch(authProvider).user;
+    final ticket = detail.value?.ticket;
+    final sinAcceso =
+        ticket != null && user != null && !_puedeVerTicket(user, ticket);
 
     return Scaffold(
       appBar: AppBar(
@@ -311,33 +312,45 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
         actions: [
           IconButton(
             tooltip: 'Actualizar',
-            onPressed: () => ref.invalidate(ticketDetailProvider(widget.idTicket)),
+            onPressed: () =>
+                ref.invalidate(ticketDetailProvider(widget.idTicket)),
             icon: const Icon(Icons.refresh_rounded),
           ),
+          const NotificationsBell(),
         ],
       ),
-      body: detail.when(
-        loading: () => const AppLoadingView(message: 'Cargando ticket...'),
-        error: (error, _) => AppErrorView(
-          message: error.toString(),
-          onRetry: () => ref.invalidate(ticketDetailProvider(widget.idTicket)),
-        ),
-        data: (data) => _buildContent(context, data, user),
-      ),
-      bottomNavigationBar: detail.value == null
+      body: sinAcceso
+          ? AppErrorView(
+              message: 'No tiene acceso a este ticket',
+              onRetry: () =>
+                  ref.invalidate(ticketDetailProvider(widget.idTicket)),
+            )
+          : detail.when(
+              loading: () =>
+                  const AppLoadingView(message: 'Cargando ticket...'),
+              error: (error, _) => AppErrorView(
+                message: error.toString(),
+                onRetry: () =>
+                    ref.invalidate(ticketDetailProvider(widget.idTicket)),
+              ),
+              data: (data) => _buildContent(context, data, user),
+            ),
+      bottomNavigationBar: (detail.value == null || sinAcceso)
           ? null
           : _ActionBar(
               ticket: detail.value!.ticket,
               user: user,
               busy: _busy,
               onAssign: () {
-                final technicians = ref.read(techniciansProvider).value ?? const [];
+                final technicians =
+                    ref.read(techniciansProvider).value ?? const [];
                 _assign(detail.value!.ticket, technicians);
               },
               onStatus: (estado, label) =>
                   _changeStatus(detail.value!.ticket, estado, label),
               onNote: () => _addNote(detail.value!.ticket),
-              onAttach: (source) => _addAttachment(detail.value!.ticket, source),
+              onAttach: (source) =>
+                  _addAttachment(detail.value!.ticket, source),
               onSurvey: () => _openSurvey(detail.value!.ticket),
             ),
     );
@@ -384,7 +397,8 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                   ticket.descripcionProblema,
                   style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
                 ),
-                if (ticket.comoOcurrio != null && ticket.comoOcurrio!.isNotEmpty) ...[
+                if (ticket.comoOcurrio != null &&
+                    ticket.comoOcurrio!.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Text(
                     '¿Como ocurrio?',
@@ -429,6 +443,23 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                 value: ticket.solicitante,
                 icon: Icons.person_outline_rounded,
               ),
+              InfoRow(
+                label: 'Empleado',
+                value: ticket.empleadoLabel,
+                icon: Icons.badge_outlined,
+              ),
+              InfoRow(
+                label: 'Área / Centro de costo',
+                value: ticket.areaCentroCostoLabel,
+                icon: Icons.account_tree_outlined,
+              ),
+              if (ticket.empleadoEquipo?.trim().isNotEmpty == true)
+                InfoRow(
+                  label: 'Responsable del equipo',
+                  value:
+                      '${ticket.empleadoEquipo} · ${ticket.areaCentroCostoEquipo ?? 'Sin centro de costo'}',
+                  icon: Icons.inventory_2_outlined,
+                ),
               InfoRow(
                 label: 'Tecnico',
                 value: ticket.tecnico ?? 'Sin asignar',
@@ -595,21 +626,29 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                                 fit: StackFit.expand,
                                 children: [
                                   CachedNetworkImage(
-                                    imageUrl: ApiClient.resolveMediaUrl(adjunto.url),
+                                    imageUrl: ApiClient.resolveMediaUrl(
+                                      adjunto.url,
+                                    ),
                                     fit: BoxFit.cover,
                                     placeholder: (_, _) => Container(
-                                      color: colorScheme.surfaceContainerHighest,
+                                      color:
+                                          colorScheme.surfaceContainerHighest,
                                       child: const Center(
                                         child: SizedBox(
                                           width: 20,
                                           height: 20,
-                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
                                         ),
                                       ),
                                     ),
                                     errorWidget: (_, _, _) => Container(
-                                      color: colorScheme.surfaceContainerHighest,
-                                      child: const Icon(Icons.broken_image_outlined),
+                                      color:
+                                          colorScheme.surfaceContainerHighest,
+                                      child: const Icon(
+                                        Icons.broken_image_outlined,
+                                      ),
                                     ),
                                   ),
                                   Positioned(
@@ -653,6 +692,13 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
   }
 }
 
+bool _puedeVerTicket(Usuario user, Ticket ticket) {
+  if (user.isAdmin) return true;
+  if (user.isSolicitante) return ticket.idSolicitante == user.idUsuario;
+  if (user.isTecnico) return ticket.idTecnicoAsignado == user.idUsuario;
+  return false;
+}
+
 class _ActionBar extends StatelessWidget {
   const _ActionBar({
     required this.ticket,
@@ -671,7 +717,7 @@ class _ActionBar extends StatelessWidget {
   final VoidCallback onAssign;
   final void Function(String estado, String label) onStatus;
   final VoidCallback onNote;
-  final ValueChanged<ImageSource> onAttach;
+  final ValueChanged<PhotoSource> onAttach;
   final VoidCallback onSurvey;
 
   @override
@@ -679,13 +725,12 @@ class _ActionBar extends StatelessWidget {
     final actions = <Widget>[];
 
     if (user != null) {
-      if (user!.isAdmin &&
-          (ticket.estado == 'ABIERTO' || ticket.estado == 'ASIGNADO')) {
+      if (user!.puedeAsignarTicket && !ticket.estaCerrado) {
         actions.add(
           FilledButton.icon(
             onPressed: busy ? null : onAssign,
             icon: const Icon(Icons.assignment_ind_outlined),
-            label: const Text('Asignar'),
+            label: Text(ticket.tieneTecnico ? 'Reasignar' : 'Asignar'),
           ),
         );
       }
@@ -694,7 +739,9 @@ class _ActionBar extends StatelessWidget {
         if (ticket.estado == 'ABIERTO' || ticket.estado == 'ASIGNADO') {
           actions.add(
             OutlinedButton.icon(
-              onPressed: busy ? null : () => onStatus('EN_PROCESO', 'Iniciar proceso'),
+              onPressed: busy
+                  ? null
+                  : () => onStatus('EN_PROCESO', 'Iniciar proceso'),
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Iniciar'),
             ),
@@ -703,7 +750,9 @@ class _ActionBar extends StatelessWidget {
         if (ticket.estado == 'EN_PROCESO') {
           actions.add(
             OutlinedButton.icon(
-              onPressed: busy ? null : () => onStatus('RESUELTO', 'Marcar resuelto'),
+              onPressed: busy
+                  ? null
+                  : () => onStatus('RESUELTO', 'Marcar resuelto'),
               icon: const Icon(Icons.task_alt_rounded),
               label: const Text('Resolver'),
             ),
@@ -712,17 +761,22 @@ class _ActionBar extends StatelessWidget {
         if (!ticket.estaCerrado) {
           actions.add(
             TextButton.icon(
-              onPressed: busy ? null : () => onStatus('CANCELADO', 'Cancelar ticket'),
+              onPressed: busy
+                  ? null
+                  : () => onStatus('CANCELADO', 'Cancelar ticket'),
               icon: const Icon(Icons.block_rounded),
               label: const Text('Cancelar'),
             ),
           );
         }
-      } else if (user!.isTecnico && ticket.idTecnicoAsignado == user!.idUsuario) {
+      } else if (user!.isTecnico &&
+          ticket.idTecnicoAsignado == user!.idUsuario) {
         if (ticket.estado == 'ASIGNADO') {
           actions.add(
             FilledButton.icon(
-              onPressed: busy ? null : () => onStatus('EN_PROCESO', 'Iniciar proceso'),
+              onPressed: busy
+                  ? null
+                  : () => onStatus('EN_PROCESO', 'Iniciar proceso'),
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Iniciar proceso'),
             ),
@@ -730,7 +784,9 @@ class _ActionBar extends StatelessWidget {
         } else if (ticket.estado == 'EN_PROCESO') {
           actions.add(
             FilledButton.icon(
-              onPressed: busy ? null : () => onStatus('RESUELTO', 'Marcar resuelto'),
+              onPressed: busy
+                  ? null
+                  : () => onStatus('RESUELTO', 'Marcar resuelto'),
               icon: const Icon(Icons.task_alt_rounded),
               label: const Text('Marcar resuelto'),
             ),
@@ -749,7 +805,9 @@ class _ActionBar extends StatelessWidget {
         if (ticket.estado == 'ABIERTO' || ticket.estado == 'ASIGNADO') {
           actions.add(
             TextButton.icon(
-              onPressed: busy ? null : () => onStatus('CANCELADO', 'Cancelar ticket'),
+              onPressed: busy
+                  ? null
+                  : () => onStatus('CANCELADO', 'Cancelar ticket'),
               icon: const Icon(Icons.block_rounded),
               label: const Text('Cancelar ticket'),
             ),
@@ -757,13 +815,16 @@ class _ActionBar extends StatelessWidget {
         }
       }
 
-      actions.add(
-        OutlinedButton.icon(
-          onPressed: busy ? null : onNote,
-          icon: const Icon(Icons.sticky_note_2_outlined),
-          label: const Text('Nota'),
-        ),
-      );
+      if (user!.isAdmin ||
+          (user!.isTecnico && ticket.idTecnicoAsignado == user!.idUsuario)) {
+        actions.add(
+          OutlinedButton.icon(
+            onPressed: busy ? null : onNote,
+            icon: const Icon(Icons.sticky_note_2_outlined),
+            label: const Text('Nota técnica'),
+          ),
+        );
+      }
 
       if (!ticket.estaCerrado) {
         actions.add(
@@ -771,31 +832,32 @@ class _ActionBar extends StatelessWidget {
             onPressed: busy
                 ? null
                 : () => showModalBottomSheet<void>(
-                      context: context,
-                      builder: (sheetContext) => SafeArea(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ListTile(
-                              leading: const Icon(Icons.photo_library_outlined),
-                              title: const Text('Elegir de la galeria'),
-                              onTap: () {
-                                Navigator.of(sheetContext).pop();
-                                onAttach(ImageSource.gallery);
-                              },
-                            ),
+                    context: context,
+                    builder: (sheetContext) => SafeArea(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.photo_library_outlined),
+                            title: const Text('Seleccionar de galeria'),
+                            onTap: () {
+                              Navigator.of(sheetContext).pop();
+                              onAttach(PhotoSource.gallery);
+                            },
+                          ),
+                          if (PhotoPickerService.supportsCamera)
                             ListTile(
                               leading: const Icon(Icons.photo_camera_outlined),
-                              title: const Text('Tomar foto'),
+                              title: const Text('Tomar foto con camara'),
                               onTap: () {
                                 Navigator.of(sheetContext).pop();
-                                onAttach(ImageSource.camera);
+                                onAttach(PhotoSource.camera);
                               },
                             ),
-                          ],
-                        ),
+                        ],
                       ),
                     ),
+                  ),
             icon: const Icon(Icons.attach_file_rounded),
             label: const Text('Evidencia'),
           ),

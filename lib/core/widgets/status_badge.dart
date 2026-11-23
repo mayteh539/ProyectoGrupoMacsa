@@ -1,61 +1,51 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class StatusBadge extends StatelessWidget {
+import '../providers/catalogs_provider.dart';
+import '../theme/app_theme.dart';
+
+/// Etiqueta legible para codigos de catalogo, sin listas fijas.
+String catalogLabel(String value) => value
+    .replaceAll('_', ' ')
+    .toLowerCase()
+    .split(' ')
+    .where((word) => word.isNotEmpty)
+    .map((word) => word[0].toUpperCase() + word.substring(1))
+    .join(' ');
+
+Color? catalogColor(String? hex) {
+  if (hex == null || hex.isEmpty) return null;
+  final value = hex.replaceAll('#', '');
+  if (value.length != 6 && value.length != 8) return null;
+  return Color(int.parse(value.length == 6 ? 'FF$value' : value, radix: 16));
+}
+
+class StatusBadge extends ConsumerWidget {
   const StatusBadge(this.estado, {super.key, this.compact = false});
 
   final String estado;
   final bool compact;
 
-  static Color colorFor(String estado) {
-    switch (estado) {
-      case 'ABIERTO':
-        return const Color(0xFF1565C0);
-      case 'ASIGNADO':
-        return const Color(0xFF6A1B9A);
-      case 'EN_PROCESO':
-        return const Color(0xFFEF6C00);
-      case 'RESUELTO':
-        return const Color(0xFF00897B);
-      case 'CERRADO':
-        return const Color(0xFF2E7D32);
-      case 'CANCELADO':
-        return const Color(0xFF616161);
-      default:
-        return const Color(0xFF546E7A);
-    }
-  }
-
-  static String labelFor(String estado) {
-    switch (estado) {
-      case 'ABIERTO':
-        return 'Abierto';
-      case 'ASIGNADO':
-        return 'Asignado';
-      case 'EN_PROCESO':
-        return 'En proceso';
-      case 'RESUELTO':
-        return 'Resuelto';
-      case 'CERRADO':
-        return 'Cerrado';
-      case 'CANCELADO':
-        return 'Cancelado';
-      default:
-        return estado;
-    }
-  }
+  /// Se mantiene para textos fuera de widgets (exportadores, notificaciones).
+  static String labelFor(String estado) => catalogLabel(estado);
 
   @override
-  Widget build(BuildContext context) {
-    final color = colorFor(estado);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final catalog = ref.watch(ticketCatalogProvider).value;
+    final color =
+        catalogColor(catalog?.colorForEstado(estado)) ?? AppTheme.primary;
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: compact ? 3 : 5),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 8 : 10,
+        vertical: compact ? 3 : 5,
+      ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
       ),
       child: Text(
-        labelFor(estado),
+        catalog?.labelForEstado(estado) ?? labelFor(estado),
         style: TextStyle(
           color: color,
           fontSize: compact ? 11 : 12,
@@ -67,52 +57,30 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-class PriorityBadge extends StatelessWidget {
+class PriorityBadge extends ConsumerWidget {
   const PriorityBadge(this.prioridad, {super.key});
 
   final String prioridad;
 
-  static Color colorFor(String prioridad) {
-    switch (prioridad) {
-      case 'BAJA':
-        return const Color(0xFF2E7D32);
-      case 'MEDIA':
-        return const Color(0xFF1565C0);
-      case 'ALTA':
-        return const Color(0xFFEF6C00);
-      case 'CRITICA':
-        return const Color(0xFFC62828);
-      default:
-        return const Color(0xFF546E7A);
-    }
-  }
-
-  static String labelFor(String prioridad) {
-    switch (prioridad) {
-      case 'BAJA':
-        return 'Baja';
-      case 'MEDIA':
-        return 'Media';
-      case 'ALTA':
-        return 'Alta';
-      case 'CRITICA':
-        return 'Critica';
-      default:
-        return prioridad;
-    }
-  }
+  static String labelFor(String prioridad) => catalogLabel(prioridad);
 
   @override
-  Widget build(BuildContext context) {
-    final color = colorFor(prioridad);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final catalog = ref.watch(ticketCatalogProvider).value;
+    final color =
+        catalogColor(catalog?.colorForPrioridad(prioridad)) ?? AppTheme.primary;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.flag_rounded, size: 14, color: color),
+        Icon(Icons.flag_outlined, size: 14, color: color),
         const SizedBox(width: 4),
         Text(
-          labelFor(prioridad),
-          style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
+          catalog?.labelForPrioridad(prioridad) ?? labelFor(prioridad),
+          style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );

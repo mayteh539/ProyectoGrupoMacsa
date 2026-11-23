@@ -14,7 +14,13 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   );
 });
 
-enum AuthStatus { initial, checking, authenticated, unauthenticated }
+enum AuthStatus {
+  initial,
+  checking,
+  authenticated,
+  unauthenticated,
+  failed,
+}
 
 class AuthState {
   const AuthState({
@@ -31,7 +37,8 @@ class AuthState {
   final String? error;
   final bool isSubmitting;
 
-  bool get isAuthenticated => status == AuthStatus.authenticated && user != null;
+  bool get isAuthenticated =>
+      status == AuthStatus.authenticated && user != null;
 
   AuthState copyWith({
     AuthStatus? status,
@@ -51,7 +58,9 @@ class AuthState {
   }
 }
 
-final authProvider = NotifierProvider<AuthNotifier, AuthState>(AuthNotifier.new);
+final authProvider = NotifierProvider<AuthNotifier, AuthState>(
+  AuthNotifier.new,
+);
 
 class AuthNotifier extends Notifier<AuthState> {
   @override
@@ -64,22 +73,32 @@ class AuthNotifier extends Notifier<AuthState> {
   Future<void> bootstrap() async {
     state = state.copyWith(status: AuthStatus.checking, clearError: true);
 
-    final token = await _repository.readToken();
-    if (token == null || token.isEmpty) {
-      state = const AuthState(status: AuthStatus.unauthenticated);
-      return;
-    }
-
     try {
-      final user = await _repository.me();
-      state = AuthState(
-        status: AuthStatus.authenticated,
-        user: user,
-        token: token,
-      );
-    } catch (_) {
-      await _repository.logout();
-      state = const AuthState(status: AuthStatus.unauthenticated);
+      final token = await _repository.readToken();
+      if (token == null || token.isEmpty) {
+        state = const AuthState(status: AuthStatus.unauthenticated);
+        return;
+      }
+
+      try {
+        final user = await _repository.me();
+        state = AuthState(
+          status: AuthStatus.authenticated,
+          user: user,
+          token: token,
+        );
+      } catch (_) {
+        await _repository.logout();
+        state = AuthState(
+          status: AuthStatus.unauthenticated,
+          error: 'No fue posible validar la sesion. Inicie sesion de nuevo.',
+        );
+      }
+    } catch (error) {
+      // AppConfig ya tiene respaldo automatico, por lo que la falta de
+      // --dart-define=API_URL no llega hasta aqui. Este catch evita que
+      // cualquier otro fallo deje la app en `checking` (splash infinito).
+      state = AuthState(status: AuthStatus.failed, error: error.toString());
     }
   }
 
@@ -110,6 +129,12 @@ class AuthNotifier extends Notifier<AuthState> {
       );
       return false;
     }
+  }
+
+  /// Actualiza el nombre completo en la sesion activa tras guardarlo en la API.
+  Future<void> updateProfile(String nombreCompleto) async {
+    final user = await _repository.updateProfile(nombreCompleto);
+    state = state.copyWith(user: user, clearError: true);
   }
 
   Future<void> logout() async {

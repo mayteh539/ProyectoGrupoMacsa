@@ -24,12 +24,25 @@ class AssetsRepositoryImpl implements AssetsRepository {
   }
 
   @override
+  Future<List<Equipo>> listForTickets() => _remote.listForTickets();
+
+  @override
+  Future<Equipo> getById(int id) => _remote.getById(id);
+
+  @override
+  Future<List<EquipoHistorial>> getHistory(int id) => _remote.getHistory(id);
+
+  @override
   Future<List<Departamento>> getDepartamentos() => _remote.getDepartamentos();
 
   @override
-  Future<Equipo> create(Map<String, dynamic> payload) => _remote.create(payload);
+  Future<Equipo> create(Map<String, dynamic> payload) =>
+      _remote.create(payload);
 
   @override
   Future<Equipo> update(int id, Map<String, dynamic> payload) =>
       _remote.update(id, payload);
+
+  @override
+  Future<void> delete(int id) => _remote.delete(id);
 }

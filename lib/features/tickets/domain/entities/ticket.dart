@@ -37,6 +37,13 @@ class Ticket {
     this.comentariosEncuesta,
     this.fechaRespuesta,
     this.minutosResolucion,
+    this.idEmpleado,
+    this.empleado,
+    this.empleadoPuesto,
+    this.areaCentroCosto,
+    this.idEmpleadoEquipo,
+    this.empleadoEquipo,
+    this.areaCentroCostoEquipo,
   });
 
   final int idTicket;
@@ -76,16 +83,33 @@ class Ticket {
   final String? fechaRespuesta;
   final int totalAdjuntos;
   final int? minutosResolucion;
+  final int? idEmpleado;
+  final String? empleado;
+  final String? empleadoPuesto;
+  final String? areaCentroCosto;
+  final int? idEmpleadoEquipo;
+  final String? empleadoEquipo;
+  final String? areaCentroCostoEquipo;
 
   String get folio => codigoTicket ?? 'TCK-$idTicket';
+  String get empleadoLabel =>
+      empleado?.trim().isNotEmpty == true ? empleado!.trim() : solicitante;
+  String get areaCentroCostoLabel => areaCentroCosto?.trim().isNotEmpty == true
+      ? areaCentroCosto!.trim()
+      : 'Sin centro de costo';
   bool get estaCerrado => estado == 'CERRADO' || estado == 'CANCELADO';
   bool get estaResuelto => estado == 'RESUELTO';
   bool get pendienteEncuesta => estado == 'RESUELTO' && idEncuesta == null;
   bool get tieneTecnico => idTecnicoAsignado != null;
 
   String get equipoDescripcion {
-    final partes = [marca, modelo].whereType<String>().where((p) => p.isNotEmpty);
-    return partes.isEmpty ? categoriaEquipo : '$categoriaEquipo · ${partes.join(' ')}';
+    final partes = [
+      marca,
+      modelo,
+    ].whereType<String>().where((p) => p.isNotEmpty);
+    return partes.isEmpty
+        ? categoriaEquipo
+        : '$categoriaEquipo · ${partes.join(' ')}';
   }
 }
 

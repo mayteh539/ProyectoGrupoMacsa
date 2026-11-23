@@ -2,6 +2,7 @@ import '../../../../core/models/paged_result.dart';
 import '../../../../core/models/upload_file.dart';
 import '../../../auth/domain/entities/usuario.dart';
 import '../../domain/entities/categoria.dart';
+import '../../domain/entities/system_activity.dart';
 import '../../domain/entities/ticket.dart';
 import '../../domain/repositories/tickets_repository.dart';
 import '../datasources/tickets_remote_datasource.dart';
@@ -50,7 +51,11 @@ class TicketsRepositoryImpl implements TicketsRepository {
   }
 
   @override
-  Future<TicketDetail> changeStatus(int id, String estado, {String? observacion}) {
+  Future<TicketDetail> changeStatus(
+    int id,
+    String estado, {
+    String? observacion,
+  }) {
     return _remote.changeStatus(id, estado, observacion: observacion);
   }
 
@@ -66,6 +71,9 @@ class TicketsRepositoryImpl implements TicketsRepository {
 
   @override
   Future<TicketSummary> getSummary() => _remote.getSummary();
+
+  @override
+  Future<SystemActivity> getActivity() => _remote.getActivity();
 
   @override
   Future<List<Categoria>> getCategorias() => _remote.getCategorias();

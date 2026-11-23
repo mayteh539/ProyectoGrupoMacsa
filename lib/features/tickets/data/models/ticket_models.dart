@@ -78,6 +78,13 @@ class TicketModel extends Ticket {
     super.comentariosEncuesta,
     super.fechaRespuesta,
     super.minutosResolucion,
+    super.idEmpleado,
+    super.empleado,
+    super.empleadoPuesto,
+    super.areaCentroCosto,
+    super.idEmpleadoEquipo,
+    super.empleadoEquipo,
+    super.areaCentroCostoEquipo,
   });
 
   factory TicketModel.fromJson(Map<String, dynamic> json) {
@@ -119,6 +126,13 @@ class TicketModel extends Ticket {
       fechaRespuesta: json['fecha_respuesta'] as String?,
       totalAdjuntos: _toInt(json['total_adjuntos']),
       minutosResolucion: _toNullableInt(json['minutos_resolucion']),
+      idEmpleado: _toNullableInt(json['id_empleado']),
+      empleado: json['empleado'] as String?,
+      empleadoPuesto: json['empleado_puesto'] as String?,
+      areaCentroCosto: json['area_centro_costo'] as String?,
+      idEmpleadoEquipo: _toNullableInt(json['id_empleado_equipo']),
+      empleadoEquipo: json['empleado_equipo'] as String?,
+      areaCentroCostoEquipo: json['area_centro_costo_equipo'] as String?,
     );
   }
 }
@@ -198,11 +212,17 @@ class TicketDetailModel extends TicketDetail {
       ),
       adjuntos: adjuntosRaw
           .whereType<Map>()
-          .map((item) => TicketAttachmentModel.fromJson(Map<String, dynamic>.from(item)))
+          .map(
+            (item) =>
+                TicketAttachmentModel.fromJson(Map<String, dynamic>.from(item)),
+          )
           .toList(),
       historial: historialRaw
           .whereType<Map>()
-          .map((item) => KardexEntryModel.fromJson(Map<String, dynamic>.from(item)))
+          .map(
+            (item) =>
+                KardexEntryModel.fromJson(Map<String, dynamic>.from(item)),
+          )
           .toList(),
     );
   }

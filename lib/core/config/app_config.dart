@@ -1,19 +1,38 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 
 /// Configuracion central de la aplicacion.
 ///
-/// La URL de la API se puede sobreescribir en tiempo de compilacion:
-/// `flutter run --dart-define=API_URL=http://192.168.1.50:3000`
+/// La URL se resuelve en este orden:
+/// 1. `--dart-define=API_URL=...` (opcional, tiene prioridad).
+/// 2. Valor por defecto segun la plataforma:
+///    - Web: `http://localhost:3000` (API en la misma PC).
+///    - Android: `http://192.168.1.185:3000` (IP LAN de la maquina de la API).
+///
+/// Así `flutter run -d edge` y el APK funcionan sin parametros manuales.
 class AppConfig {
   AppConfig._();
 
+  /// Respaldo para Web/Desktop cuando no se pasa `API_URL`.
+  static const String webFallbackUrl = 'http://localhost:3000';
+
+  /// Respaldo para Android en la red local de la empresa.
+  ///
+  /// Si la IP del servidor cambia (DHCP), recompile el APK indicando la nueva
+  /// URL con `--dart-define=API_URL=http://<IP>:3000`.
+  static const String androidFallbackUrl = 'http://192.168.1.185:3000';
+
   static const String _override = String.fromEnvironment('API_URL');
 
+  static bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   static String get baseUrl {
-    if (_override.isNotEmpty) return _override.replaceAll(RegExp(r'/+$'), '');
-    if (kIsWeb) return 'http://localhost:3000';
-    if (defaultTargetPlatform == TargetPlatform.android) return 'http://10.0.2.2:3000';
-    return 'http://localhost:3000';
+    final configured = _override.trim();
+    final url = configured.isNotEmpty
+        ? configured
+        : (_isAndroid ? androidFallbackUrl : webFallbackUrl);
+    return url.replaceAll(RegExp(r'/+$'), '');
   }
 
   static String get apiBaseUrl => '$baseUrl/api';

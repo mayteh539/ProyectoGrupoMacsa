@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_widgets.dart';
-import '../../../../core/widgets/status_badge.dart';
-import '../../domain/entities/report_models.dart';
+import '../../../assets/domain/entities/equipo.dart';
+import '../../../assets/presentation/providers/assets_provider.dart';
+import '../../../notifications/presentation/widgets/notifications_bell.dart';
+import '../../domain/entities/dashboard_snapshot.dart';
 import '../providers/reports_provider.dart';
+import '../widgets/dashboard_charts.dart';
 import '../widgets/failure_chart_widget.dart';
 
 class DashboardPage extends ConsumerStatefulWidget {
@@ -16,372 +22,683 @@ class DashboardPage extends ConsumerStatefulWidget {
 }
 
 class _DashboardPageState extends ConsumerState<DashboardPage> {
-  int _dias = 30;
+  Timer? _autoRefresh;
+
+  @override
+  void initState() {
+    super.initState();
+    // Además de los eventos Socket.io, el centro de mando se actualiza solo
+    // para reflejar cambios que no generan notificacion.
+    _autoRefresh = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) ref.invalidate(dashboardTicketsProvider);
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoRefresh?.cancel();
+    super.dispose();
+  }
 
   Future<void> _refresh() async {
-    ref.invalidate(dashboardProvider);
-    ref.invalidate(trendProvider(_dias));
-    ref.invalidate(ticketsByStatusProvider);
-    ref.invalidate(topEquipmentProvider);
-    ref.invalidate(satisfactionProvider);
-    await ref.read(dashboardProvider.future);
+    ref.invalidate(dashboardTicketsProvider);
+    try {
+      await ref.read(dashboardTicketsProvider.future);
+    } catch (_) {
+      // AppErrorView ya muestra el detalle del error.
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final dashboard = ref.watch(dashboardProvider);
+    final snapshotAsync = ref.watch(dashboardSnapshotProvider);
+    final filter = ref.watch(dashboardFilterProvider);
+    final departamentos =
+        ref.watch(departamentosProvider).value ?? const <Departamento>[];
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Dashboard'),
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Image.asset(
+            'assets/images/imagenTicket.png',
+            width: 30,
+            height: 30,
+            fit: BoxFit.contain,
+          ),
+        ),
+        title: const Text('Centro de mando'),
         actions: [
           IconButton(
-            tooltip: 'Actualizar',
+            tooltip: 'Actualizar ahora',
             onPressed: _refresh,
             icon: const Icon(Icons.refresh_rounded),
           ),
+          const NotificationsBell(),
         ],
       ),
-      body: dashboard.when(
-        loading: () => const AppLoadingView(message: 'Cargando indicadores...'),
-        error: (error, _) => AppErrorView(
-          message: error.toString(),
-          onRetry: () => ref.invalidate(dashboardProvider),
-        ),
-        data: (data) => RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-            children: [
-              _KpiGrid(data: data),
-              const SizedBox(height: 16),
-              SectionCard(
-                title: 'Tendencia de tickets',
-                icon: Icons.show_chart_rounded,
-                trailing: DropdownButton<int>(
-                  value: _dias,
-                  underline: const SizedBox.shrink(),
-                  items: const [
-                    DropdownMenuItem(value: 7, child: Text('7 dias')),
-                    DropdownMenuItem(value: 30, child: Text('30 dias')),
-                    DropdownMenuItem(value: 90, child: Text('90 dias')),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() => _dias = value);
-                  },
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Wrap(
-                      spacing: 16,
-                      children: [
-                        ChartLegendDot(color: Color(0xFF0B5FA5), label: 'Creados'),
-                        ChartLegendDot(color: Color(0xFF2E7D32), label: 'Atendidos'),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    ref.watch(trendProvider(_dias)).when(
-                          loading: () => const SizedBox(
-                            height: 240,
-                            child: Center(child: CircularProgressIndicator()),
-                          ),
-                          error: (error, _) => SizedBox(
-                            height: 240,
-                            child: Center(child: Text('Error: $error')),
-                          ),
-                          data: (points) => TrendLineChart(points: points),
-                        ),
-                  ],
-                ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          children: [
+            _FilterBar(filter: filter, departamentos: departamentos),
+            const SizedBox(height: 16),
+            snapshotAsync.when(
+              loading: () => const AppLoadingView(
+                message: 'Actualizando indicadores en tiempo real...',
               ),
-              const SizedBox(height: 16),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= 760;
-                  final statusCard = SectionCard(
-                    title: 'Tickets por estado',
-                    icon: Icons.donut_small_rounded,
-                    child: ref.watch(ticketsByStatusProvider).when(
-                          loading: () => const SizedBox(
-                            height: 240,
-                            child: Center(child: CircularProgressIndicator()),
-                          ),
-                          error: (error, _) => SizedBox(
-                            height: 240,
-                            child: Center(child: Text('Error: $error')),
-                          ),
-                          data: (items) => DistributionPieChart(
-                            data: items,
-                            labelBuilder: StatusBadge.labelFor,
-                          ),
-                        ),
-                  );
-
-                  final satisfactionCard = SectionCard(
-                    title: 'Satisfaccion',
-                    icon: Icons.star_outline_rounded,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+              error: (error, _) =>
+                  AppErrorView(message: error.toString(), onRetry: _refresh),
+              data: (snapshot) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (snapshot.alertas.isNotEmpty) ...[
+                    _AlertsBanner(
+                      alerts: snapshot.alertas,
+                      total: snapshot.kpis.criticosActivos,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  _KpiGrid(kpis: snapshot.kpis),
+                  const SizedBox(height: 16),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final wide = constraints.maxWidth >= 900;
+                      final tendencia = _Panel(
+                        title: 'Tendencia de tickets',
+                        subtitle: 'Creados vs. resueltos en el período',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              data.promedioSatisfaccion == null
-                                  ? '—'
-                                  : data.promedioSatisfaccion!.toStringAsFixed(1),
-                              style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    color: const Color(0xFFF9A825),
-                                  ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Text('/ 5'),
-                            const Spacer(),
-                            ...List.generate(
-                              5,
-                              (index) => Icon(
-                                index < (data.promedioSatisfaccion ?? 0).round()
-                                    ? Icons.star_rounded
-                                    : Icons.star_border_rounded,
-                                color: const Color(0xFFF9A825),
-                                size: 22,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '${data.totalEncuestas} encuesta(s) respondida(s)',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 12),
-                        if (data.pendientesEncuesta > 0)
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF9A825).withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Row(
+                            const Wrap(
+                              spacing: 16,
                               children: [
-                                const Icon(
-                                  Icons.pending_actions_rounded,
-                                  size: 18,
-                                  color: Color(0xFF8D6E00),
+                                ChartLegendDot(
+                                  color: AppTheme.primary,
+                                  label: 'Creados',
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    '${data.pendientesEncuesta} ticket(s) resueltos '
-                                    'esperando encuesta',
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
+                                ChartLegendDot(
+                                  color: AppTheme.tertiary,
+                                  label: 'Resueltos',
                                 ),
                               ],
                             ),
-                          ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 8,
-                          children: [
-                            _MiniStat(
-                              label: 'Resueltos hoy',
-                              value: '${data.resueltos}',
-                              color: const Color(0xFF00897B),
-                            ),
-                            _MiniStat(
-                              label: 'Creados hoy',
-                              value: '${data.creadosHoy}',
-                              color: const Color(0xFF0B5FA5),
-                            ),
-                            _MiniStat(
-                              label: 'Esta semana',
-                              value: '${data.creadosSemana}',
-                              color: const Color(0xFF6A1B9A),
-                            ),
+                            const SizedBox(height: 10),
+                            DashboardTrendChart(points: snapshot.tendencia),
                           ],
                         ),
-                      ],
-                    ),
-                  );
+                      );
+                      final departamentosCard = _Panel(
+                        title: 'Incidencias por departamento',
+                        subtitle: 'Áreas con más solicitudes',
+                        child: DashboardHorizontalBars(
+                          items: snapshot.porDepartamento,
+                        ),
+                      );
 
-                  if (!wide) {
-                    return Column(
-                      children: [
-                        statusCard,
-                        const SizedBox(height: 16),
-                        satisfactionCard,
-                      ],
-                    );
-                  }
-
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: statusCard),
-                      const SizedBox(width: 16),
-                      Expanded(child: satisfactionCard),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 16),
-              SectionCard(
-                title: 'Equipos con mas fallas',
-                icon: Icons.warning_amber_rounded,
-                child: ref.watch(topEquipmentProvider).when(
-                      loading: () => const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Center(child: CircularProgressIndicator()),
-                      ),
-                      error: (error, _) => Text('Error: $error'),
-                      data: (items) {
-                        if (items.isEmpty) {
-                          return const Text('Sin equipos con tickets registrados.');
-                        }
+                      if (!wide) {
                         return Column(
                           children: [
-                            for (var i = 0; i < items.length; i++) ...[
-                              if (i > 0) const Divider(height: 20),
-                              _EquipmentRow(index: i + 1, equipo: items[i]),
-                            ],
+                            tendencia,
+                            const SizedBox(height: 16),
+                            departamentosCard,
                           ],
                         );
-                      },
-                    ),
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 3, child: tendencia),
+                          const SizedBox(width: 16),
+                          Expanded(flex: 2, child: departamentosCard),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final wide = constraints.maxWidth >= 900;
+                      final tecnicos = _Panel(
+                        title: 'Carga y efectividad por técnico',
+                        subtitle: 'Asignados y resueltos en el período',
+                        child: snapshot.tecnicos.isEmpty
+                            ? const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 32),
+                                child: Center(
+                                  child: Text(
+                                    'Sin técnicos con tickets en el período.',
+                                  ),
+                                ),
+                              )
+                            : Column(
+                                children: [
+                                  for (
+                                    var i = 0;
+                                    i < snapshot.tecnicos.length;
+                                    i++
+                                  ) ...[
+                                    if (i > 0) const Divider(height: 18),
+                                    _TechnicianRow(item: snapshot.tecnicos[i]),
+                                  ],
+                                ],
+                              ),
+                      );
+                      final equipos = _Panel(
+                        title: 'Top equipos con más fallas',
+                        subtitle: 'Prioridad para mantenimiento preventivo',
+                        child: snapshot.topEquipos.isEmpty
+                            ? const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 32),
+                                child: Center(
+                                  child: Text(
+                                    'Sin equipos registrados en el período.',
+                                  ),
+                                ),
+                              )
+                            : Column(
+                                children: [
+                                  for (
+                                    var i = 0;
+                                    i < snapshot.topEquipos.length;
+                                    i++
+                                  ) ...[
+                                    if (i > 0) const Divider(height: 18),
+                                    _EquipmentRow(
+                                      index: i + 1,
+                                      equipo: snapshot.topEquipos[i],
+                                    ),
+                                  ],
+                                ],
+                              ),
+                      );
+
+                      if (!wide) {
+                        return Column(
+                          children: [
+                            tecnicos,
+                            const SizedBox(height: 16),
+                            equipos,
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 3, child: tecnicos),
+                          const SizedBox(width: 16),
+                          Expanded(flex: 2, child: equipos),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterBar extends ConsumerWidget {
+  const _FilterBar({required this.filter, required this.departamentos});
+
+  final DashboardFilterState filter;
+  final List<Departamento> departamentos;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final notifier = ref.read(dashboardFilterProvider.notifier);
+
+    final opciones = <_DepartmentOption>[
+      for (final departamento in departamentos)
+        _DepartmentOption(
+          nombre: departamento.nombreDepartamento,
+          id: departamento.idDepartamento,
+        ),
+    ];
+    if (filter.departamentoNombre != null &&
+        !opciones.any((option) => option.nombre == filter.departamentoNombre)) {
+      opciones.add(
+        _DepartmentOption(
+          nombre: filter.departamentoNombre!,
+          id: filter.idDepartamento,
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colorScheme.outlineVariant),
+      ),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: AppTheme.tertiary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Text(
+                'En vivo',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ],
           ),
-        ),
+          const Text(
+            'Período',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+          Wrap(
+            spacing: 4,
+            children: [
+              for (final period in DashboardPeriod.values)
+                ChoiceChip(
+                  label: Text(period.label),
+                  selected: filter.period == period,
+                  visualDensity: VisualDensity.compact,
+                  showCheckmark: false,
+                  onSelected: (_) => notifier.setPeriod(period),
+                ),
+            ],
+          ),
+          const Text(
+            'Departamento',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+          SizedBox(
+            width: 210,
+            child: DropdownButton<String?>(
+              value: filter.departamentoNombre,
+              isExpanded: true,
+              underline: const SizedBox.shrink(),
+              hint: const Text('Todos'),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Todos'),
+                ),
+                for (final option in opciones)
+                  DropdownMenuItem<String?>(
+                    value: option.nombre,
+                    child: Text(option.nombre, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (nombre) {
+                if (nombre == null) {
+                  notifier.setDepartamento();
+                  return;
+                }
+                final opcion = opciones.firstWhere(
+                  (option) => option.nombre == nombre,
+                );
+                notifier.setDepartamento(id: opcion.id, nombre: opcion.nombre);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DepartmentOption {
+  const _DepartmentOption({required this.nombre, this.id});
+
+  final String nombre;
+  final int? id;
+}
+
+class _AlertsBanner extends StatelessWidget {
+  const _AlertsBanner({required this.alerts, required this.total});
+
+  final List<DashboardAlert> alerts;
+  final int total;
+
+  static const _alertColor = Color(0xFFC62828);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _alertColor.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.priority_high_rounded,
+                size: 18,
+                color: _alertColor,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '$total ticket(s) crítico(s) o de alta prioridad sin atender',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: _alertColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final alert in alerts)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    alert.folio,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${alert.asunto} · ${alert.departamento}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
 }
 
 class _KpiGrid extends StatelessWidget {
-  const _KpiGrid({required this.data});
+  const _KpiGrid({required this.kpis});
 
-  final DashboardSummary data;
+  final DashboardKpis kpis;
 
   @override
   Widget build(BuildContext context) {
     final items = [
-      _Kpi('Total tickets', '${data.totalTickets}', Icons.confirmation_number_outlined, const Color(0xFF0B5FA5)),
-      _Kpi('Activos', '${data.activos}', Icons.pending_actions_rounded, const Color(0xFF1565C0)),
-      _Kpi('En proceso', '${data.enProceso}', Icons.autorenew_rounded, const Color(0xFFEF6C00)),
-      _Kpi('Resueltos', '${data.resueltos}', Icons.task_alt_rounded, const Color(0xFF00897B)),
-      _Kpi('Cerrados', '${data.cerrados}', Icons.lock_outline_rounded, const Color(0xFF2E7D32)),
-      _Kpi(
-        'Tiempo prom.',
-        formatDuracion(data.promedioMinutosResolucion),
-        Icons.timer_outlined,
-        const Color(0xFF6A1B9A),
+      _KpiData(
+        label: 'Tickets pendientes',
+        value: '${kpis.pendientes}',
+        caption: '${kpis.sinAsignar} sin asignar',
+        icon: Icons.pending_actions_outlined,
+        color: AppTheme.primary,
+      ),
+      _KpiData(
+        label: 'Tiempo promedio de resolución',
+        value: kpis.promedioResolucionMinutos == null
+            ? '—'
+            : formatDuracion(kpis.promedioResolucionMinutos),
+        caption: 'Desde creación hasta resolución',
+        icon: Icons.timer_outlined,
+        color: AppTheme.primary,
+      ),
+      _KpiData(
+        label: 'Tasa de resolución',
+        value: '${kpis.tasaResolucion.toStringAsFixed(1)}%',
+        caption: '${kpis.resueltos} de ${kpis.total} tickets',
+        icon: Icons.task_alt_outlined,
+        color: AppTheme.tertiary,
+      ),
+      _KpiData(
+        label: 'Críticos / alta prioridad',
+        value: '${kpis.criticosActivos}',
+        caption: 'Requieren atención urgente',
+        icon: Icons.priority_high_rounded,
+        color: const Color(0xFFC62828),
       ),
     ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 900
-            ? 6
-            : constraints.maxWidth >= 620
-                ? 3
-                : 2;
-        final spacing = 10.0;
-        final width = (constraints.maxWidth - spacing * (columns - 1)) / columns;
+            ? 4
+            : constraints.maxWidth >= 560
+            ? 2
+            : 1;
+        const spacing = 12.0;
+        final width =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
-          children: items
-              .map(
-                (item) => SizedBox(
-                  width: width,
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .outlineVariant
-                            .withValues(alpha: 0.6),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(item.icon, color: item.color, size: 20),
-                        const SizedBox(height: 8),
-                        Text(
-                          item.value,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 22,
-                            height: 1.1,
-                            fontWeight: FontWeight.w800,
-                            color: item.color,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          item.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              )
-              .toList(),
+          children: [
+            for (final item in items)
+              SizedBox(
+                width: width,
+                child: _KpiCard(data: item),
+              ),
+          ],
         );
       },
     );
   }
 }
 
-class _Kpi {
-  const _Kpi(this.label, this.value, this.icon, this.color);
+class _KpiData {
+  const _KpiData({
+    required this.label,
+    required this.value,
+    required this.caption,
+    required this.icon,
+    required this.color,
+  });
 
   final String label;
   final String value;
+  final String caption;
   final IconData icon;
   final Color color;
 }
 
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.label, required this.value, required this.color});
+class _KpiCard extends StatelessWidget {
+  const _KpiCard({required this.data});
 
-  final String label;
-  final String value;
-  final Color color;
+  final _KpiData data;
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(10),
+        color: colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: data.color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(data.icon, size: 18, color: data.color),
+              ),
+              const Spacer(),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            data.value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 26,
+              height: 1.1,
+              fontWeight: FontWeight.w800,
+              color: colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            data.label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF191C1E),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            data.caption,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({
+    required this.title,
+    required this.subtitle,
+    required this.child,
+  });
+
+  final String title;
+  final String subtitle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            value,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: color),
+            title,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF191C1E),
+            ),
           ),
-          Text(label, style: const TextStyle(fontSize: 10)),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 16),
+          child,
         ],
       ),
+    );
+  }
+}
+
+class _TechnicianRow extends StatelessWidget {
+  const _TechnicianRow({required this.item});
+
+  final DashboardTechnicianItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 16,
+              backgroundColor: AppTheme.primary.withValues(alpha: 0.10),
+              child: const Icon(
+                Icons.person_outline_rounded,
+                size: 17,
+                color: AppTheme.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                item.nombre,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              '${item.resueltos}/${item.asignados}',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Container(
+          height: 6,
+          decoration: BoxDecoration(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: item.efectividad,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppTheme.primary,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -390,55 +707,72 @@ class _EquipmentRow extends StatelessWidget {
   const _EquipmentRow({required this.index, required this.equipo});
 
   final int index;
-  final TopEquipment equipo;
+  final DashboardEquipmentItem equipo;
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Row(
       children: [
-        CircleAvatar(
-          radius: 14,
-          backgroundColor: chartPalette[(index - 1) % chartPalette.length]
-              .withValues(alpha: 0.14),
+        Container(
+          width: 26,
+          height: 26,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppTheme.primary.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(8),
+          ),
           child: Text(
             '$index',
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,
-              color: chartPalette[(index - 1) % chartPalette.length],
+              color: AppTheme.primary,
             ),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                equipo.nombreEquipo,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                equipo.codigo.isEmpty ? equipo.nombre : equipo.codigo,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               Text(
-                '${equipo.codigoActivo} · ${equipo.nombreDepartamento}',
+                '${equipo.nombre} · ${equipo.departamento}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 10,
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
           ),
         ),
-        Text(
-          '${equipo.totalTickets}',
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          'ticket(s)',
-          style: TextStyle(
-            fontSize: 10,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+        const SizedBox(width: 8),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              '${equipo.total}',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            ),
+            Text(
+              '${equipo.abiertos} abiertos',
+              style: TextStyle(
+                fontSize: 10,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ],
     );

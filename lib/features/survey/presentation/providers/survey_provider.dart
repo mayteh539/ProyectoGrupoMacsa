@@ -13,10 +13,10 @@ final surveyRepositoryProvider = Provider<SurveyRepository>((ref) {
   );
 });
 
-final surveyByTicketProvider =
-    FutureProvider.autoDispose.family<Encuesta?, int>((ref, idTicket) {
-  return ref.watch(surveyRepositoryProvider).getByTicket(idTicket);
-});
+final surveyByTicketProvider = FutureProvider.autoDispose
+    .family<Encuesta?, int>((ref, idTicket) {
+      return ref.watch(surveyRepositoryProvider).getByTicket(idTicket);
+    });
 
 class SurveyActions {
   SurveyActions(this._ref);
@@ -29,7 +29,9 @@ class SurveyActions {
     required int nivelSatisfaccion,
     String? comentarios,
   }) async {
-    final encuesta = await _ref.read(surveyRepositoryProvider).submit(
+    final encuesta = await _ref
+        .read(surveyRepositoryProvider)
+        .submit(
           idTicket: idTicket,
           solucionoProblema: solucionoProblema,
           nivelSatisfaccion: nivelSatisfaccion,
@@ -45,4 +47,6 @@ class SurveyActions {
   }
 }
 
-final surveyActionsProvider = Provider<SurveyActions>((ref) => SurveyActions(ref));
+final surveyActionsProvider = Provider<SurveyActions>(
+  (ref) => SurveyActions(ref),
+);
