@@ -58,7 +58,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Asignar tecnico'),
           content: SizedBox(
-            width: 460,
+            width: responsiveDialogWidth(dialogContext),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -129,7 +129,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
       builder: (dialogContext) => AlertDialog(
         title: Text(label),
         content: SizedBox(
-          width: 460,
+          width: responsiveDialogWidth(dialogContext),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -188,7 +188,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Agregar nota'),
         content: SizedBox(
-          width: 460,
+          width: responsiveDialogWidth(dialogContext),
           child: TextField(
             controller: observacion,
             autofocus: true,

@@ -15,6 +15,7 @@ Consume la API del proyecto hermano `ApiGrupoMacsa`
   - Asigna y reasigna tecnicos.
   - Cambia estados, agrega notas y evidencias.
   - Acceso al dashboard y a los reportes.
+  - Consulta la auditoria de acciones y eliminaciones (pestana exclusiva).
 - **TECNICO_IT**
   - Ve los tickets del departamento de IT.
   - Inicia y resuelve los tickets que tiene asignados.
@@ -34,6 +35,9 @@ Consume la API del proyecto hermano `ApiGrupoMacsa`
 - Reportes por categoria, prioridad, departamento, equipos, solicitantes y
   tiempos de resolucion (graficas con `fl_chart`).
 - Catalogo de equipos con filtro por departamento.
+- Auditoria corporativa (solo `ADMIN_IT`): que se elimino/cambio, quien lo hizo,
+  rol, datos principales y fecha/hora, con filtros por entidad, accion, rol,
+  actor y rango de fechas.
 - Perfil con cambio de contrasena y cierre de sesion.
 - Notificaciones y actualizacion en tiempo real con Socket.io.
 - Tema claro, interfaz en espanol y diseno responsive (movil, tablet, web).
@@ -59,6 +63,7 @@ lib/
 │   └── widgets/       Widgets compartidos (cards, estados, badges)
 └── features/
     ├── auth/
+    ├── audit/
     ├── assets/
     ├── tickets/
     ├── survey/
@@ -125,6 +130,19 @@ flutter run -d chrome
 flutter run -d <device-id>
 ```
 
+## Auditoria
+
+La pestana **Auditoria** solo aparece para `ADMIN_IT` y consume
+`GET /api/auditoria`. Cada fila muestra entidad, registro, accion, actor, rol,
+resumen de datos y fecha/hora. Los filtros disponibles son entidad, accion,
+rol, id de usuario actor, texto libre, rango de fechas y solo eliminaciones.
+
+Antes de probarla, aplicar en la API el script
+`ApiGrupoMacsa\database\12_auditoria.sql` (o `npm run db:setup`) para crear la
+tabla `dbo.AuditoriaAcciones`, sus indices y el trigger de inmutabilidad. El
+propio login escribe el evento `INICIAR_SESION`, así que sin esa migración el
+ingreso al sistema falla con `INTERNAL_ERROR`.
+
 ## Compilacion
 
 ```powershell
@@ -161,9 +179,20 @@ Los selectores de estados, prioridades, categorias de equipo y roles vienen de
 
 ## Usuarios demo
 
-Las cuentas demo se crean con `npm run seed:users` en la API y reciben una
-contrasena aleatoria que se imprime una sola vez. No hay contrasenas fijas en
-el repositorio ni en la documentacion.
+Las cuentas demo se crean con `npm run seed:users` en la API con contrasenas
+**fijas** definidas en el `.env` de la API y guardadas solo como hash bcrypt:
+
+| Usuario | Contrasena | Rol |
+| --- | --- | --- |
+| `admin` | `ADMIN_DEMO_PASSWORD` (ej. `Macsa2026!`) | Administrador |
+| `tecnico1`, `tecnico2` | `TECNICO_DEMO_PASSWORD` (ej. `Tecnico2026!`) | Tecnico |
+| `solicitante1`–`solicitante3` | `USUARIO_DEMO_PASSWORD` (ej. `Usuario2026!`) | Usuario |
+
+El campo de login es **Usuario** (no correo). El administrador puede asignar o
+cambiar la contrasena de cualquier tecnico/usuario en **Perfil → Usuarios →
+Asignar o cambiar contrasena** (icono de llave). No existe pantalla para "ver"
+contrasenas: en SQL Server solo existe `password_hash`. Cada cambio se registra
+en Auditoria con hora de Honduras (UTC-6).
 
 ## Flujo de un ticket
 

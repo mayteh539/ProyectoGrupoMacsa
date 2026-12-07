@@ -174,49 +174,90 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         ref.watch(ticketCatalogProvider).value?.activePrioridades ??
         const <CatalogOption>[];
 
+    final anchoPantalla = MediaQuery.sizeOf(context).width;
+    final esMovil = anchoPantalla < 600;
+
     return Scaffold(
       appBar: AppBar(
         leading: Padding(
-          padding: const EdgeInsets.only(left: 12),
+          padding: EdgeInsets.only(left: esMovil ? 8 : 12),
           child: Image.asset(
             'assets/images/imagenTicket.png',
-            width: 30,
-            height: 30,
+            width: esMovil ? 24 : 30,
+            height: esMovil ? 24 : 30,
             fit: BoxFit.contain,
           ),
         ),
-        title: const Text('Reportes'),
+        titleSpacing: esMovil ? 4 : 16,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Reportes',
+            style: Theme.of(context).appBarTheme.titleTextStyle?.copyWith(
+                  fontSize: esMovil ? 18 : null,
+                  fontWeight: FontWeight.w700,
+                ) ??
+                const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+        ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: FilledButton.icon(
+          if (esMovil) ...[
+            IconButton(
+              tooltip: 'Exportar a Excel',
               onPressed: _exporting ? null : () => _export(ReportFileType.excel),
-              icon: const Icon(Icons.table_view_rounded, size: 18),
-              label: const Text('Excel'),
-              style: FilledButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-              ),
+              icon: const Icon(Icons.table_view_rounded, size: 20),
+              color: Theme.of(context).colorScheme.primary,
+              constraints: const BoxConstraints.tightFor(width: 40, height: 48),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: FilledButton.icon(
+            IconButton(
+              tooltip: 'Exportar a PDF',
               onPressed: _exporting ? null : () => _export(ReportFileType.pdf),
-              icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
-              label: const Text('PDF'),
-              style: FilledButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+              icon: const Icon(Icons.picture_as_pdf_rounded, size: 20),
+              color: Theme.of(context).colorScheme.primary,
+              constraints: const BoxConstraints.tightFor(width: 40, height: 48),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+            ),
+          ] else ...[
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: FilledButton.icon(
+                onPressed: _exporting ? null : () => _export(ReportFileType.excel),
+                icon: const Icon(Icons.table_view_rounded, size: 18),
+                label: const Text('Excel'),
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
               ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: FilledButton.icon(
+                onPressed: _exporting ? null : () => _export(ReportFileType.pdf),
+                icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                label: const Text('PDF'),
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+              ),
+            ),
+          ],
           IconButton(
             tooltip: 'Actualizar',
             onPressed: _exporting ? null : _refresh,
             icon: const Icon(Icons.refresh_rounded),
+            constraints: esMovil
+                ? const BoxConstraints.tightFor(width: 40, height: 48)
+                : null,
+            padding: esMovil ? EdgeInsets.zero : null,
+            visualDensity: esMovil ? VisualDensity.compact : null,
           ),
-          const NotificationsBell(),
+          NotificationsBell(compact: esMovil),
         ],
       ),
       body: RefreshIndicator(
@@ -385,6 +426,13 @@ class _ReportFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ancho = MediaQuery.sizeOf(context).width;
+    final esMovil = ancho < 600;
+    final anchoCampo = esMovil
+        ? (ancho - 64).clamp(200.0, 360.0).toDouble()
+        : 210.0;
+    final anchoFecha = esMovil ? anchoCampo - 52 : 210.0;
+
     return SectionCard(
       title: 'Filtros del informe',
       icon: Icons.filter_alt_rounded,
@@ -394,37 +442,49 @@ class _ReportFilters extends StatelessWidget {
         label: const Text('Limpiar'),
       ),
       child: Wrap(
-        spacing: 12,
-        runSpacing: 12,
+        spacing: 10,
+        runSpacing: 10,
         children: [
           SizedBox(
-            width: 210,
+            width: anchoFecha,
             child: _DateButton(
               label: 'Desde',
               value: filter.desde,
               onTap: onDesde,
             ),
           ),
-          IconButton(
-            tooltip: 'Quitar fecha desde',
-            onPressed: filter.desde == null ? null : onClearDesde,
-            icon: const Icon(Icons.event_busy_rounded, size: 18),
+          SizedBox(
+            width: esMovil ? 40 : 48,
+            child: IconButton(
+              tooltip: 'Quitar fecha desde',
+              onPressed: filter.desde == null ? null : onClearDesde,
+              icon: const Icon(Icons.event_busy_rounded, size: 18),
+              constraints: const BoxConstraints.tightFor(height: 48),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+            ),
           ),
           SizedBox(
-            width: 210,
+            width: anchoFecha,
             child: _DateButton(
               label: 'Hasta',
               value: filter.hasta,
               onTap: onHasta,
             ),
           ),
-          IconButton(
-            tooltip: 'Quitar fecha hasta',
-            onPressed: filter.hasta == null ? null : onClearHasta,
-            icon: const Icon(Icons.event_busy_rounded, size: 18),
+          SizedBox(
+            width: esMovil ? 40 : 48,
+            child: IconButton(
+              tooltip: 'Quitar fecha hasta',
+              onPressed: filter.hasta == null ? null : onClearHasta,
+              icon: const Icon(Icons.event_busy_rounded, size: 18),
+              constraints: const BoxConstraints.tightFor(height: 48),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+            ),
           ),
           SizedBox(
-            width: 210,
+            width: anchoCampo,
             child: DropdownButtonFormField<String?>(
               initialValue: filter.estado,
               isExpanded: true,
@@ -449,7 +509,7 @@ class _ReportFilters extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 210,
+            width: anchoCampo,
             child: DropdownButtonFormField<int?>(
               initialValue: filter.idDepartamento,
               isExpanded: true,
@@ -466,10 +526,7 @@ class _ReportFilters extends StatelessWidget {
                 ...departamentos.map(
                   (departamento) => DropdownMenuItem<int?>(
                     value: departamento.idDepartamento,
-                    child: Text(
-                      departamento.nombreDepartamento,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    child: Text(departamento.nombreDepartamento),
                   ),
                 ),
               ],
@@ -483,7 +540,7 @@ class _ReportFilters extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 210,
+            width: anchoCampo,
             child: DropdownButtonFormField<String?>(
               initialValue: filter.prioridad,
               isExpanded: true,
@@ -508,7 +565,7 @@ class _ReportFilters extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 210,
+            width: anchoCampo,
             child: DropdownButtonFormField<int?>(
               initialValue: filter.idTecnico,
               isExpanded: true,
@@ -525,10 +582,7 @@ class _ReportFilters extends StatelessWidget {
                 ...tecnicos.map(
                   (tecnico) => DropdownMenuItem<int?>(
                     value: tecnico.idUsuario,
-                    child: Text(
-                      tecnico.nombreCompleto,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    child: Text(tecnico.nombreCompleto),
                   ),
                 ),
               ],
@@ -567,7 +621,7 @@ class _DateButton extends StatelessWidget {
         value == null
             ? '$label: sin límite'
             : '$label: ${DateFormat('dd/MM/yyyy').format(value!)}',
-        overflow: TextOverflow.ellipsis,
+        maxLines: 2,
       ),
       style: OutlinedButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
@@ -579,102 +633,131 @@ class _DateButton extends StatelessWidget {
 class _MetricsPreview extends StatelessWidget {
   const _MetricsPreview({required this.data});
 
+  static const _navy = Color(0xFF0F3D5E);
+  static const _ink = Color(0xFF0F172A);
+  static const _border = Color(0xFFE2E8F0);
+  static const _muted = Color(0xFF475569);
+
   final ReportSnapshot data;
 
   @override
   Widget build(BuildContext context) {
     final resumen = data.resumen;
-    final metricas = [
-      _Metrica('Total', '${resumen.totalTickets}', Icons.confirmation_number_rounded, const Color(0xFF0B5FA5)),
-      _Metrica('Activos', '${resumen.activos}', Icons.pending_actions_rounded, const Color(0xFF1565C0)),
-      _Metrica('En proceso', '${resumen.enProceso}', Icons.autorenew_rounded, const Color(0xFFEF6C00)),
-      _Metrica('Resueltos', '${resumen.resueltos}', Icons.task_alt_rounded, const Color(0xFF00897B)),
-      _Metrica('Cerrados', '${resumen.cerrados}', Icons.lock_outline_rounded, const Color(0xFF2E7D32)),
+    final metricas = <_Metrica>[
+      _Metrica(
+        'Total',
+        '${resumen.totalTickets}',
+        Icons.confirmation_number_rounded,
+      ),
+      _Metrica('Activos', '${resumen.activos}', Icons.pending_actions_rounded),
+      _Metrica('En proceso', '${resumen.enProceso}', Icons.autorenew_rounded),
+      _Metrica('Resueltos', '${resumen.resueltos}', Icons.task_alt_rounded),
+      _Metrica('Cerrados', '${resumen.cerrados}', Icons.lock_outline_rounded),
       _Metrica(
         'Satisfacción',
         resumen.promedioSatisfaccion == null
             ? '—'
             : resumen.promedioSatisfaccion!.toStringAsFixed(1),
         Icons.star_outline_rounded,
-        const Color(0xFFF9A825),
       ),
     ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final ancho = constraints.maxWidth;
+        final columnas = ancho >= 280 ? 3 : 2;
+        final anchoCelda = ancho / columnas;
+        final filas = <List<_Metrica>>[];
+        for (var i = 0; i < metricas.length; i += columnas) {
+          filas.add(metricas.skip(i).take(columnas).toList());
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final metrica in metricas)
-              SizedBox(
-                width: 150,
-                child: _MetricaCard(metrica: metrica),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                color: Colors.white,
+                child: Table(
+                  columnWidths: {
+                    for (var i = 0; i < columnas; i++)
+                      i: FixedColumnWidth(anchoCelda),
+                  },
+                  border: TableBorder.all(color: _border, width: 1),
+                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                  children: [
+                    for (final fila in filas)
+                      TableRow(
+                        children: [
+                          for (final metrica in fila)
+                            _MetricaCell(metrica: metrica),
+                        ],
+                      ),
+                  ],
+                ),
               ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Totales por estado: ${data.totalesPorEstado.entries.map((entry) => '${StatusBadge.labelFor(entry.key)} ${entry.value}').join(' · ')}',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: _muted,
+                  ),
+            ),
           ],
-        ),
-        const SizedBox(height: 14),
-        Text(
-          'Totales por estado: ${data.totalesPorEstado.entries.map((entry) => '${StatusBadge.labelFor(entry.key)} ${entry.value}').join(' · ')}',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      ],
+        );
+      },
     );
   }
 }
 
 class _Metrica {
-  const _Metrica(this.label, this.value, this.icon, this.color);
+  const _Metrica(this.label, this.value, this.icon);
 
   final String label;
   final String value;
   final IconData icon;
-  final Color color;
 }
 
-class _MetricaCard extends StatelessWidget {
-  const _MetricaCard({required this.metrica});
+class _MetricaCell extends StatelessWidget {
+  const _MetricaCell({required this.metrica});
 
   final _Metrica metrica;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: metrica.color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: metrica.color.withValues(alpha: 0.25)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              Icon(metrica.icon, size: 15, color: metrica.color),
+              Icon(metrica.icon, size: 14, color: _MetricsPreview._navy),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   metrica.label,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  maxLines: 2,
+                  style: const TextStyle(
                     fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                    color: _MetricsPreview._ink,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             metrica.value,
-            style: TextStyle(
-              fontSize: 22,
+            style: const TextStyle(
+              fontSize: 18,
               height: 1,
               fontWeight: FontWeight.w800,
-              color: metrica.color,
+              color: _MetricsPreview._ink,
             ),
           ),
         ],

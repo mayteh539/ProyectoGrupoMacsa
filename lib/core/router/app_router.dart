@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/assets/presentation/pages/assets_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/profile_page.dart';
+import '../../features/audit/presentation/pages/auditoria_page.dart';
 import '../../features/auth/presentation/pages/splash_page.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/employees/presentation/pages/empleados_page.dart';
@@ -57,6 +58,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '/tickets';
       }
       if (location == '/empleados' && !(user?.puedeGestionarEmpleados ?? false)) {
+        return '/tickets';
+      }
+      if (location == '/auditoria' && !(user?.puedeVerAuditoria ?? false)) {
         return '/tickets';
       }
       if (location == '/tickets/nuevo' && !(user?.puedeCrearTicket ?? false)) {
@@ -137,6 +141,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/empleados',
                 builder: (context, state) => const EmpleadosPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/auditoria',
+                builder: (context, state) => const AuditoriaPage(),
               ),
             ],
           ),

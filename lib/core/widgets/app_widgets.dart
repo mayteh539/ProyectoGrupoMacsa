@@ -32,7 +32,7 @@ class AppErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -77,13 +77,13 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 64, color: colorScheme.outline),
-            const SizedBox(height: 16),
+            Icon(icon, size: 56, color: colorScheme.outline),
+            const SizedBox(height: 12),
             Text(
               title,
               textAlign: TextAlign.center,
@@ -98,7 +98,7 @@ class EmptyState extends StatelessWidget {
                     ?.copyWith(color: colorScheme.onSurfaceVariant),
               ),
             ],
-            if (action != null) ...[const SizedBox(height: 20), action!],
+            if (action != null) ...[const SizedBox(height: 16), action!],
           ],
         ),
       ),
@@ -172,7 +172,7 @@ class InfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -180,15 +180,17 @@ class InfoRow extends StatelessWidget {
             Icon(icon, size: 18, color: colorScheme.onSurfaceVariant),
             const SizedBox(width: 10),
           ],
-          SizedBox(
-            width: 140,
+          Expanded(
+            flex: 2,
             child: Text(
               label,
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ),
+          const SizedBox(width: 12),
           Expanded(
+            flex: 3,
             child: Text(
               value,
               style: Theme.of(context).textTheme.bodyMedium
@@ -199,6 +201,16 @@ class InfoRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ancho seguro para formularios dentro de un [AlertDialog].
+/// Evita los desbordamientos en pantallas de telefono estrechas.
+double responsiveDialogWidth(
+  BuildContext context, {
+  double maxWidth = 520,
+}) {
+  final disponible = MediaQuery.sizeOf(context).width - 48;
+  return disponible.clamp(260.0, maxWidth).toDouble();
 }
 
 void showAppSnackBar(

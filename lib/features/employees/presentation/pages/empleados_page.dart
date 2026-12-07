@@ -108,20 +108,24 @@ class _EmpleadosPageState extends ConsumerState<EmpleadosPage> {
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     initialValue: _tipo,
+                    isExpanded: true,
                     isDense: true,
                     decoration: const InputDecoration(
                       labelText: 'Tipo',
                       isDense: true,
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'todos', child: Text('Todos')),
+                      DropdownMenuItem(
+                        value: 'todos',
+                        child: Text('Todos', overflow: TextOverflow.ellipsis),
+                      ),
                       DropdownMenuItem(
                         value: 'it',
-                        child: Text('Equipo de IT'),
+                        child: Text('Equipo de IT', overflow: TextOverflow.ellipsis),
                       ),
                       DropdownMenuItem(
                         value: 'empleados',
-                        child: Text('Empleados'),
+                        child: Text('Empleados', overflow: TextOverflow.ellipsis),
                       ),
                     ],
                     onChanged: (value) {
@@ -135,18 +139,25 @@ class _EmpleadosPageState extends ConsumerState<EmpleadosPage> {
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     initialValue: _estado,
+                    isExpanded: true,
                     isDense: true,
                     decoration: const InputDecoration(
                       labelText: 'Estado',
                       isDense: true,
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'activos', child: Text('Activos')),
+                      DropdownMenuItem(
+                        value: 'activos',
+                        child: Text('Activos', overflow: TextOverflow.ellipsis),
+                      ),
                       DropdownMenuItem(
                         value: 'inactivos',
-                        child: Text('Inactivos'),
+                        child: Text('Inactivos', overflow: TextOverflow.ellipsis),
                       ),
-                      DropdownMenuItem(value: 'todos', child: Text('Todos')),
+                      DropdownMenuItem(
+                        value: 'todos',
+                        child: Text('Todos', overflow: TextOverflow.ellipsis),
+                      ),
                     ],
                     onChanged: (value) {
                       if (value == null) return;
@@ -333,7 +344,7 @@ class _EmpleadosPageState extends ConsumerState<EmpleadosPage> {
             return AlertDialog(
               title: Text(editing == null ? 'Nuevo empleado' : 'Editar empleado'),
               content: SizedBox(
-                width: 520,
+                width: responsiveDialogWidth(dialogContext),
                 child: SingleChildScrollView(
                   child: Form(
                     key: formKey,

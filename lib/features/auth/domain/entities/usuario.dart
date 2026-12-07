@@ -59,11 +59,29 @@ class Usuario {
   bool get puedeGestionarUsuarios => isAdmin;
   bool get puedeGestionarEmpleados => isAdmin;
 
+  /// La auditoria global es exclusiva del administrador.
+  bool get puedeVerAuditoria => isAdmin;
+
   /// True solo cuando el backend confirmo que la cuenta viene de un empleado
   /// marcado como Equipo de IT. `null` significa "dato no disponible".
   bool? get esEquipoIT => esPersonalIt;
 
   String get rolLabel => AppRoles.label(rol);
+
+  /// Estado legible para el perfil y otras pantallas del usuario.
+  String get estadoLabel => activo ? 'Activo' : 'Inactivo';
+
+  /// Área o centro de costo del maestro de empleados, cuando está disponible.
+  String? get areaLabel {
+    final area = areaCentroCosto?.trim();
+    return area == null || area.isEmpty ? null : area;
+  }
+
+  /// Puesto del maestro de empleados, cuando está disponible.
+  String? get puestoLabel {
+    final valor = puesto?.trim();
+    return valor == null || valor.isEmpty ? null : valor;
+  }
 }
 
 class AuthSession {

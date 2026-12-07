@@ -191,7 +191,7 @@ Errores lanzados: `50010` transición inválida, `50011` falta técnico,
 ```powershell
 cd C:\Users\mayte\Documents\ApiGrupoMacsa
 npm run db:setup     # crea o actualiza sin borrar datos
-npm run seed:users   # usuarios demo con contraseñas aleatorias bcrypt
+npm run seed:users   # usuarios demo con contraseñas fijas de .env (hash bcrypt)
 npm run db:reset     # [ Atencion ] elimina y recrea todo
 ```
 
@@ -529,13 +529,17 @@ flutter run -d <id> --dart-define=API_URL=http://localhost:3000
 
 | Usuario | Contraseña | Rol |
 | --- | --- | --- |
-| `admin` | Aleatoria, impresa una sola vez por `seed:users` | `ADMIN_IT` |
-| `tecnico1`, `tecnico2` | Aleatoria, impresa una sola vez por `seed:users` | `TECNICO_IT` |
-| `solicitante1`–`solicitante3` | Aleatoria, impresa una sola vez por `seed:users` | `SOLICITANTE` |
+| `admin` | `ADMIN_DEMO_PASSWORD` de `.env` | `ADMIN_IT` |
+| `tecnico1`, `tecnico2` | `TECNICO_DEMO_PASSWORD` de `.env` | `TECNICO_IT` |
+| `solicitante1`–`solicitante3` | `USUARIO_DEMO_PASSWORD` de `.env` | `SOLICITANTE` |
 
 `seed:users` está deshabilitado con `NODE_ENV=production` y no reemplaza
-contraseñas de cuentas ya existentes. Guarde las credenciales generadas en un
-gestor seguro.
+contraseñas de cuentas ya existentes: requiere `seed:reset -- <usuario>` para
+volver a aplicar la contraseña fija. No se imprimen contraseñas en texto plano;
+en SQL Server solo se guarda `password_hash` (bcrypt). El administrador también
+puede asignar contraseñas ajenas desde **Perfil → Usuarios → Asignar o cambiar
+contrasena**, que envía `PATCH /api/usuarios/:id` y audita el evento con hora
+local de Honduras (UTC-6).
 
 ---
 

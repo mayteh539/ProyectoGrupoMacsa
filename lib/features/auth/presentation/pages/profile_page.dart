@@ -28,7 +28,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Cambiar contrasena'),
         content: SizedBox(
-          width: 420,
+          width: responsiveDialogWidth(dialogContext),
           child: Form(
             key: formKey,
             child: Column(
@@ -208,6 +208,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    final ubicacion = <String>[
+      if (user.departamento.trim().isNotEmpty) user.departamento.trim(),
+      if (user.areaLabel != null) user.areaLabel!,
+    ].join(' · ');
+
     return Scaffold(
       appBar: AppBar(
         leading: Padding(
@@ -264,23 +269,31 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      _PerfilChip(
-                        icon: Icons.person_rounded,
-                        label: 'Nombre',
-                        value: user.nombreCompleto,
-                      ),
-                      _PerfilChip(
+                      _PerfilEtiqueta(
                         icon: Icons.badge_outlined,
                         label: 'Rol',
                         value: user.rolLabel,
+                        destacado: true,
                       ),
-                      _PerfilChip(
-                        icon: Icons.apartment_rounded,
-                        label: 'Departamento',
-                        value: user.departamento,
+                      _PerfilEtiqueta(
+                        icon: user.activo
+                            ? Icons.verified_user_outlined
+                            : Icons.cancel_outlined,
+                        label: 'Estado',
+                        value: user.estadoLabel,
                       ),
                     ],
                   ),
+                  if (ubicacion.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      ubicacion,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -303,31 +316,67 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 ),
                 InfoRow(
                   label: 'Departamento',
-                  value: user.departamento,
+                  value: user.departamento.trim().isEmpty
+                      ? 'No registrado'
+                      : user.departamento.trim(),
                   icon: Icons.apartment_rounded,
                 ),
+                if (user.areaLabel != null)
+                  InfoRow(
+                    label: 'Área',
+                    value: user.areaLabel!,
+                    icon: Icons.account_tree_outlined,
+                  ),
+                if (user.puestoLabel != null)
+                  InfoRow(
+                    label: 'Puesto',
+                    value: user.puestoLabel!,
+                    icon: Icons.work_outline_rounded,
+                  ),
                 InfoRow(
                   label: 'Correo',
                   value: user.correo ?? 'No registrado',
                   icon: Icons.mail_outline_rounded,
                 ),
                 InfoRow(
-                  label: 'Telefono',
+                  label: 'Teléfono',
                   value: user.telefono ?? 'No registrado',
                   icon: Icons.phone_outlined,
                 ),
                 InfoRow(
                   label: 'Estado',
-                  value: user.activo ? 'Activo' : 'Inactivo',
-                  icon: Icons.verified_user_outlined,
+                  value: user.estadoLabel,
+                  icon: user.activo
+                      ? Icons.verified_user_outlined
+                      : Icons.cancel_outlined,
                 ),
                 InfoRow(
                   label: 'Ultimo acceso',
                   value: formatFecha(user.ultimoAcceso),
                   icon: Icons.login_rounded,
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          SectionCard(
+            title: user.isAdmin ? 'Seguridad' : 'Mis opciones',
+            icon: user.isAdmin
+                ? Icons.lock_outline_rounded
+                : Icons.settings_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 if (!user.isAdmin) ...[
-                  const Divider(),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      'Acciones disponibles para tu rol: ${user.rolLabel}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.edit_outlined),
@@ -339,15 +388,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     onTap: _saving ? null : _editNombre,
                   ),
                 ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          SectionCard(
-            title: 'Seguridad',
-            icon: Icons.lock_outline_rounded,
-            child: Column(
-              children: [
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.password_rounded),
@@ -389,41 +429,49 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 }
 
-class _PerfilChip extends StatelessWidget {
-  const _PerfilChip({
+/// Etiqueta sobria para el encabezado: fondo blanco, borde neutro y texto
+/// azul marino corporativo. Sin rellenos pastel ni adornos.
+class _PerfilEtiqueta extends StatelessWidget {
+  const _PerfilEtiqueta({
     required this.icon,
     required this.label,
     required this.value,
+    this.destacado = false,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final bool destacado;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final color = destacado ? colorScheme.primary : colorScheme.onSurfaceVariant;
     return Container(
       constraints: BoxConstraints(
         maxWidth: MediaQuery.sizeOf(context).width - 80,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(999),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: destacado ? colorScheme.primary : colorScheme.outlineVariant,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: colorScheme.onPrimaryContainer),
+          Icon(icon, size: 16, color: color),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               '$label: $value',
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: colorScheme.onPrimaryContainer,
-                fontWeight: FontWeight.w700,
+                color: color,
+                fontWeight: destacado ? FontWeight.w700 : FontWeight.w600,
                 fontSize: 12,
               ),
             ),

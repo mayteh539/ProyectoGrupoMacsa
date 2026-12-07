@@ -12,9 +12,9 @@ abstract final class AppRoles {
       case admin:
         return 'Administrador de IT';
       case tecnico:
-        return 'Tecnico de IT';
+        return 'Técnico de Soporte';
       case solicitante:
-        return 'Usuario (Empleado)';
+        return 'Usuario';
       default:
         return rol;
     }

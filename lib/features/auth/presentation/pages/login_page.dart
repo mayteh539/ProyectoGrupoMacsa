@@ -205,10 +205,11 @@ class _LoginCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final compacto = MediaQuery.sizeOf(context).width < 400;
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(28),
+        padding: EdgeInsets.all(compacto ? 16 : 28),
         child: Form(
           key: formKey,
           child: Column(

@@ -148,19 +148,31 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
               ),
               data: (data) {
                 if (data.items.isEmpty) {
+                  final hasFilters = filter.estado != null ||
+                      filter.prioridad != null ||
+                      filter.search != null;
                   return EmptyState(
                     title: 'Sin tickets',
-                    message: filter.estado == null && filter.prioridad == null
+                    message: !hasFilters
                         ? 'Aun no hay tickets registrados. Crea el primero.'
                         : 'No hay tickets con los filtros seleccionados.',
                     icon: Icons.confirmation_number_outlined,
-                    action: (user?.puedeCrearTicket ?? false)
-                        ? FilledButton.icon(
-                            onPressed: _openCreate,
-                            icon: const Icon(Icons.add_rounded),
-                            label: const Text('Crear ticket'),
+                    action: hasFilters
+                        ? OutlinedButton.icon(
+                            onPressed: () {
+                              _searchController.clear();
+                              ref.read(ticketFilterProvider.notifier).reset();
+                            },
+                            icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
+                            label: const Text('Limpiar filtros'),
                           )
-                        : null,
+                        : ((user?.puedeCrearTicket ?? false)
+                            ? FilledButton.icon(
+                                onPressed: _openCreate,
+                                icon: const Icon(Icons.add_rounded),
+                                label: const Text('Crear ticket'),
+                              )
+                            : null),
                   );
                 }
 

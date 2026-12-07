@@ -160,30 +160,37 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                departamentos.when(
-                  data: (items) => DropdownButton<int?>(
-                    value: items.any((d) => d.idDepartamento == idDepartamento)
-                        ? idDepartamento
-                        : null,
-                    hint: const Text('Departamento'),
-                    items: [
-                      const DropdownMenuItem<int?>(
-                        value: null,
-                        child: Text('Todos'),
-                      ),
-                      ...items.map(
-                        (d) => DropdownMenuItem<int?>(
-                          value: d.idDepartamento,
-                          child: Text(d.nombreDepartamento),
+                SizedBox(
+                  width: MediaQuery.sizeOf(context).width < 600 ? 130 : null,
+                  child: departamentos.when(
+                    data: (items) => DropdownButton<int?>(
+                      isExpanded: true,
+                      value: items.any((d) => d.idDepartamento == idDepartamento)
+                          ? idDepartamento
+                          : null,
+                      hint: const Text('Depto.'),
+                      items: [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('Todos'),
                         ),
-                      ),
-                    ],
-                    onChanged: (value) => ref
-                        .read(assetsProvider.notifier)
-                        .filterByDepartment(value),
+                        ...items.map(
+                          (d) => DropdownMenuItem<int?>(
+                            value: d.idDepartamento,
+                            child: Text(
+                              d.nombreDepartamento,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) => ref
+                          .read(assetsProvider.notifier)
+                          .filterByDepartment(value),
+                    ),
+                    loading: () => const SizedBox.shrink(),
+                    error: (_, _) => const SizedBox.shrink(),
                   ),
-                  loading: () => const SizedBox.shrink(),
-                  error: (_, _) => const SizedBox.shrink(),
                 ),
               ],
             ),
@@ -375,7 +382,7 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
             return AlertDialog(
               title: Text(editing == null ? 'Nuevo equipo' : 'Editar equipo'),
               content: SizedBox(
-                width: 520,
+                width: responsiveDialogWidth(dialogContext),
                 child: SingleChildScrollView(
                   child: Form(
                     key: formKey,
@@ -454,6 +461,7 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                         const SizedBox(height: 12),
                         DropdownButtonFormField<int>(
                           initialValue: idDepartamento,
+                          isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'Departamento *',
                           ),
@@ -461,7 +469,10 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                               .map(
                                 (d) => DropdownMenuItem(
                                   value: d.idDepartamento,
-                                  child: Text(d.nombreDepartamento),
+                                  child: Text(
+                                    d.nombreDepartamento,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               )
                               .toList(),
@@ -626,7 +637,7 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
       builder: (dialogContext) => AlertDialog(
         title: Text(ficha.nombreEquipo),
         content: SizedBox(
-          width: 520,
+          width: responsiveDialogWidth(dialogContext),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,

@@ -4,18 +4,18 @@ class AppTheme {
   AppTheme._();
 
   // Unico color corporativo y sus tonos institucionales.
-  static const Color primary = Color(0xFF1B4965);
+  static const Color primary = Color(0xFF0F3D5E);
   static const Color primarySoft = Color(0xFF6E8BA1);
 
-  // Alias conservados para compatibilidad con codigo existente.
-  static const Color secondary = primarySoft;
+  // Secundarios neutros para acciones y navegacion no principal.
+  static const Color secondary = Color(0xFF64748B);
   static const Color tertiary = primarySoft;
   static const Color success = primary;
   static const Color seed = primary;
   static const Color accent = primary;
 
   // Fondo general claro y limpio
-  static const Color scaffoldBackground = Color(0xFFF7F9FC);
+  static const Color scaffoldBackground = Color(0xFFF8FAFC);
 
   static ThemeData get light {
     final baseColorScheme = ColorScheme.fromSeed(
@@ -58,6 +58,41 @@ class AppTheme {
           side: const BorderSide(color: Color(0xFFE2E8F0)),
         ),
       ),
+      drawerTheme: const DrawerThemeData(backgroundColor: Colors.white),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: Colors.white,
+        indicatorColor: const Color(0xFFE8F0F6),
+        selectedIconTheme: const IconThemeData(color: primary, size: 24),
+        unselectedIconTheme: const IconThemeData(color: secondary, size: 24),
+        selectedLabelTextStyle: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: primary,
+        ),
+        unselectedLabelTextStyle: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          color: secondary,
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        indicatorColor: Colors.transparent,
+        iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const IconThemeData(color: primary, size: 24);
+          }
+          return const IconThemeData(color: secondary, size: 24);
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 11,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? colorScheme.primary : colorScheme.secondary,
+          );
+        }),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
@@ -87,13 +122,16 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: primary,
+          foregroundColor: secondary,
           minimumSize: const Size(0, 48),
           side: const BorderSide(color: Color(0xFFE2E8F0)),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
         ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: secondary),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primary,

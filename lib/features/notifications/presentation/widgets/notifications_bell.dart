@@ -8,7 +8,9 @@ import '../providers/notifications_provider.dart';
 
 /// Campana con contador de avisos sin leer y lista de notificaciones recientes.
 class NotificationsBell extends ConsumerWidget {
-  const NotificationsBell({super.key});
+  const NotificationsBell({super.key, this.compact = false});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -22,6 +24,12 @@ class NotificationsBell extends ConsumerWidget {
         label: Text(noLeidas > 99 ? '99+' : '$noLeidas'),
         child: const Icon(Icons.notifications_none_rounded),
       ),
+      iconSize: compact ? 20 : null,
+      constraints: compact
+          ? const BoxConstraints.tightFor(width: 40, height: 48)
+          : null,
+      padding: compact ? EdgeInsets.zero : null,
+      visualDensity: compact ? VisualDensity.compact : null,
     );
   }
 

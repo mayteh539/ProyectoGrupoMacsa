@@ -75,19 +75,32 @@ class AdminUsersSection extends ConsumerWidget {
                   '${user.empleadoNombre == null ? '' : ' · ${user.empleadoNombre}'}'
                   '${user.activo ? '' : ' · Inactivo'}',
                 ),
-                trailing: IconButton(
-                  tooltip: 'Editar usuario',
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: puedeCrear
-                      ? () => _showEditor(
-                          context,
-                          ref,
-                          roles.value ?? const [],
-                          departamentos.value ?? const [],
-                          _empleadosDisponibles(empleados.value, editing: user),
-                          editing: user,
-                        )
-                      : null,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Asignar o cambiar contrasena',
+                      icon: const Icon(Icons.vpn_key_outlined),
+                      onPressed: () => _showPasswordEditor(context, ref, user),
+                    ),
+                    IconButton(
+                      tooltip: 'Editar usuario',
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: puedeCrear
+                          ? () => _showEditor(
+                              context,
+                              ref,
+                              roles.value ?? const [],
+                              departamentos.value ?? const [],
+                              _empleadosDisponibles(
+                                empleados.value,
+                                editing: user,
+                              ),
+                              editing: user,
+                            )
+                          : null,
+                    ),
+                  ],
                 ),
               ),
         ],
@@ -138,6 +151,120 @@ class AdminUsersSection extends ConsumerWidget {
         .toList();
   }
 
+  /// Accion directa del administrador: asigna o reemplaza la contrasena de un
+  /// tecnico o usuario sin tocar ningun otro dato de la cuenta.
+  Future<void> _showPasswordEditor(
+    BuildContext context,
+    WidgetRef ref,
+    Usuario user,
+  ) async {
+    final formKey = GlobalKey<FormState>();
+    final password = TextEditingController();
+    final confirmacion = TextEditingController();
+    var obscure = true;
+
+    final guardado = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: const Text('Asignar contrasena'),
+              content: SizedBox(
+                width: responsiveDialogWidth(dialogContext),
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${user.nombreCompleto} · @${user.usuario} · ${user.rolLabel}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: password,
+                        obscureText: obscure,
+                        decoration: InputDecoration(
+                          labelText: 'Nueva contrasena',
+                          helperText: 'Minimo 8 caracteres. Se guarda hasheada.',
+                          suffixIcon: IconButton(
+                            tooltip: obscure
+                                ? 'Mostrar contrasena'
+                                : 'Ocultar contrasena',
+                            icon: Icon(
+                              obscure
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                            onPressed: () =>
+                                setState(() => obscure = !obscure),
+                          ),
+                        ),
+                        validator: (value) => (value == null || value.length < 8)
+                            ? 'La contrasena debe tener al menos 8 caracteres'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: confirmacion,
+                        obscureText: obscure,
+                        decoration: const InputDecoration(
+                          labelText: 'Confirmar contrasena',
+                        ),
+                        validator: (value) => value != password.text
+                            ? 'Las contrasenas no coinciden'
+                            : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    if (formKey.currentState?.validate() ?? false) {
+                      Navigator.of(dialogContext).pop(true);
+                    }
+                  },
+                  child: const Text('Asignar contrasena'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    final nuevaContrasena = password.text;
+    password.dispose();
+    confirmacion.dispose();
+
+    if (guardado != true) return;
+
+    try {
+      await ref.read(usersRepositoryProvider).update(user.idUsuario, {
+        'password': nuevaContrasena,
+      });
+      ref.invalidate(adminUsersProvider);
+      if (context.mounted) {
+        showAppSnackBar(
+          context,
+          'Contrasena actualizada para @${user.usuario}',
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        showAppSnackBar(context, error.toString(), error: true);
+      }
+    }
+  }
+
   Future<void> _showEditor(
     BuildContext context,
     WidgetRef ref,
@@ -181,7 +308,7 @@ class AdminUsersSection extends ConsumerWidget {
             return AlertDialog(
               title: Text(editing == null ? 'Crear usuario' : 'Editar usuario'),
               content: SizedBox(
-                width: 520,
+                width: responsiveDialogWidth(dialogContext),
                 child: SingleChildScrollView(
                   child: Form(
                     key: formKey,
@@ -284,7 +411,10 @@ class AdminUsersSection extends ConsumerWidget {
                           decoration: InputDecoration(
                             labelText: editing == null
                                 ? 'Contrasena *'
-                                : 'Nueva contrasena (opcional)',
+                                : 'Nueva contrasena',
+                            helperText: editing == null
+                                ? 'Minimo 8 caracteres'
+                                : 'Deje vacio para conservar la contrasena actual',
                           ),
                           validator: (value) {
                             if (editing == null &&

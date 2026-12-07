@@ -168,7 +168,9 @@ class _Meta extends StatelessWidget {
         Icon(icon, size: 14, color: color),
         const SizedBox(width: 4),
         ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 180),
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width < 400 ? 130 : 180,
+          ),
           child: Text(
             text,
             maxLines: 1,
