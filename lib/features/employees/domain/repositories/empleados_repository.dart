@@ -18,4 +18,11 @@ abstract class EmpleadosRepository {
   Future<Empleado> update(int id, Map<String, dynamic> payload);
 
   Future<void> deactivate(int id);
+
+  Future<List<int>> exportList({
+    required EmpleadoExportFormat formato,
+    String? search,
+    bool? soloIt,
+    bool? activo,
+  });
 }

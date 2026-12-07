@@ -1,6 +1,7 @@
 import '../../../../core/models/paged_result.dart';
 import '../../../../core/models/upload_file.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/api_exception.dart';
 import '../../../auth/data/models/usuario_model.dart';
 import '../../domain/entities/ticket.dart';
 import '../models/system_activity_model.dart';
@@ -30,8 +31,59 @@ class TicketsRemoteDataSource {
     );
   }
 
-  Future<TicketDetailModel> getDetail(int id) async {
-    final response = await _client.get('/tickets/$id');
+  Future<TicketDetailModel> getDetail(Object idOrFolio) async {
+    final raw = idOrFolio.toString().trim();
+    if (raw.isEmpty || raw == '0') {
+      throw const ApiException(
+        'Identificador o folio de ticket no proporcionado o invalido.',
+      );
+    }
+
+    final parsedId = int.tryParse(raw);
+    if (parsedId != null && parsedId > 0) {
+      final response = await _client.get('/tickets/$parsedId');
+      return TicketDetailModel.fromJson(
+        Map<String, dynamic>.from(response as Map),
+      );
+    }
+
+    // Si es un folio (ej: TCK-2026-0005)
+    // 1. Intentar directamente la ruta /tickets/:idOrFolio
+    try {
+      final response = await _client.get('/tickets/$raw');
+      if (response is Map && response.containsKey('ticket')) {
+        return TicketDetailModel.fromJson(
+          Map<String, dynamic>.from(response),
+        );
+      }
+    } catch (_) {
+      // Si la ruta directa por folio no responde el detalle, continuamos con la busqueda
+    }
+
+    // 2. Respaldo: buscar el ticket por folio en la lista para obtener su ID numerico
+    final searchResult = await list(
+      filter: TicketFilter(search: raw),
+      limit: 10,
+    );
+
+    final normalizedRaw = raw.toUpperCase();
+    final match = searchResult.data.firstWhere(
+      (t) =>
+          (t.codigoTicket != null &&
+              t.codigoTicket!.toUpperCase() == normalizedRaw) ||
+          t.folio.toUpperCase() == normalizedRaw,
+      orElse: () {
+        if (searchResult.data.length == 1) {
+          return searchResult.data.first;
+        }
+        throw ApiException(
+          'No se encontro ningun ticket con el folio "$raw".',
+          statusCode: 404,
+        );
+      },
+    );
+
+    final response = await _client.get('/tickets/${match.idTicket}');
     return TicketDetailModel.fromJson(
       Map<String, dynamic>.from(response as Map),
     );

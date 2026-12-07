@@ -1,5 +1,6 @@
 import '../../../../core/models/paged_result.dart';
 import '../../../../core/network/api_client.dart';
+import '../../domain/entities/empleado.dart';
 import '../models/empleado_model.dart';
 
 class EmpleadosRemoteDataSource {
@@ -67,5 +68,25 @@ class EmpleadosRemoteDataSource {
 
   Future<void> deactivate(int id) async {
     await _client.delete('/empleados/$id');
+  }
+
+  /// Descarga el listado filtrado desde la API. La API registra la auditoría.
+  Future<List<int>> exportList({
+    required EmpleadoExportFormat formato,
+    String? search,
+    bool? soloIt,
+    bool? activo,
+  }) async {
+    final query = <String, dynamic>{};
+    if (search != null && search.trim().isNotEmpty) {
+      query['search'] = search.trim();
+    }
+    if (soloIt != null) query['solo_it'] = soloIt.toString();
+    if (activo != null) query['activo'] = activo.toString();
+
+    final path = formato == EmpleadoExportFormat.pdf
+        ? '/empleados/exportar-pdf'
+        : '/empleados/exportar-xlsx';
+    return _client.getBytes(path, queryParameters: query);
   }
 }

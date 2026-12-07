@@ -135,7 +135,7 @@ class DashboardTrendChart extends StatelessWidget {
               ],
               isCurved: true,
               curveSmoothness: 0.2,
-              color: AppTheme.tertiary,
+              color: AppTheme.accentTeal,
               barWidth: 2.5,
               dotData: const FlDotData(show: false),
             ),

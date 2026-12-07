@@ -4,8 +4,9 @@ abstract final class AppRoles {
   static const String admin = 'ADMIN_IT';
   static const String tecnico = 'TECNICO_IT';
   static const String solicitante = 'SOLICITANTE';
+  static const String auditor = 'AUDITOR';
 
-  static const List<String> values = [admin, tecnico, solicitante];
+  static const List<String> values = [admin, tecnico, solicitante, auditor];
 
   static String label(String rol) {
     switch (rol) {
@@ -15,6 +16,8 @@ abstract final class AppRoles {
         return 'Técnico de Soporte';
       case solicitante:
         return 'Usuario';
+      case auditor:
+        return 'Auditor de solo lectura';
       default:
         return rol;
     }

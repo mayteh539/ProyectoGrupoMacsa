@@ -12,7 +12,7 @@ abstract class TicketsRepository {
     int limit = 20,
   });
 
-  Future<TicketDetail> getDetail(int id);
+  Future<TicketDetail> getDetail(Object idOrFolio);
 
   Future<TicketDetail> create({
     required int idEquipo,

@@ -80,6 +80,7 @@ void main() {
         'hasta': '2026-03-31',
         'estado': 'RESUELTO',
         'prioridad': 'ALTA',
+        'id_departamento': 5,
         'id_tecnico': 7,
       });
     });

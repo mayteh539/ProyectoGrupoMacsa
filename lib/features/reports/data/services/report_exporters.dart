@@ -1,4 +1,5 @@
 import 'package:excel/excel.dart' as xls;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -47,9 +48,15 @@ const _excelHeaders = <String>[
 ReportFile buildExcelReport(
   ReportSnapshot snapshot,
   ReportFilter filter,
-  String stamp, [
+  String stamp, {
   TicketCatalog? catalog,
-]) {
+  String? generatedBy,
+  DateTime? generatedAt,
+}) {
+  final emision = generatedAt ?? DateTime.now();
+  final responsable = (generatedBy ?? '').trim().isEmpty
+      ? 'Usuario del sistema'
+      : generatedBy!.trim();
   final workbook = xls.Excel.createExcel();
   workbook.rename('Sheet1', 'Tickets');
   final detail = workbook['Tickets'];
@@ -108,7 +115,14 @@ ReportFile buildExcelReport(
     fontSize: 14,
     fontColorHex: xls.ExcelColor.blue900,
   );
-  summary.appendRow(_excelRow(['Generado', DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now())]));
+  summary.appendRow(_excelRow(['Departamento de IT · Documento formal']));
+  summary.appendRow(_excelRow(['Emitido por', responsable]));
+  summary.appendRow(
+    _excelRow([
+      'Fecha de emisión',
+      DateFormat('dd/MM/yyyy HH:mm').format(emision),
+    ]),
+  );
   summary.appendRow(_excelRow(['Total de tickets', '${snapshot.tickets.length}']));
   summary.appendRow(const []);
   summary.appendRow(_excelRow(['FILTROS APLICADOS']));
@@ -158,11 +172,27 @@ ReportFile buildExcelReport(
 Future<ReportFile> buildPdfReport(
   ReportSnapshot snapshot,
   ReportFilter filter,
-  String stamp, [
+  String stamp, {
   TicketCatalog? catalog,
-]) async {
+  String? generatedBy,
+  DateTime? generatedAt,
+}) async {
   const labelStyle = pw.TextStyle(fontSize: 9, color: PdfColors.grey800);
-  final generatedAt = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
+  final emision = generatedAt ?? DateTime.now();
+  final responsable = (generatedBy ?? '').trim().isEmpty
+      ? 'Usuario del sistema'
+      : generatedBy!.trim();
+  final generatedAtLabel = DateFormat('dd/MM/yyyy HH:mm').format(emision);
+
+  // El logo corporativo es opcional: si el asset no esta disponible (por
+  // ejemplo en pruebas) el informe se genera igual con el nombre textual.
+  pw.MemoryImage? logo;
+  try {
+    final data = await rootBundle.load('assets/images/Grupomacsa.png');
+    logo = pw.MemoryImage(data.buffer.asUint8List());
+  } catch (_) {
+    logo = null;
+  }
 
   final document = pw.Document();
   document.addPage(
@@ -175,12 +205,18 @@ Future<ReportFile> buildPdfReport(
           pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.center,
             children: [
-              pw.Container(
-                width: 6,
-                height: 38,
-                color: PdfColors.blue800,
-              ),
-              pw.SizedBox(width: 10),
+              if (logo != null) ...[
+                pw.Container(
+                  width: 92,
+                  height: 34,
+                  alignment: pw.Alignment.centerLeft,
+                  child: pw.Image(logo, fit: pw.BoxFit.contain),
+                ),
+                pw.SizedBox(width: 12),
+              ] else ...[
+                pw.Container(width: 6, height: 38, color: PdfColors.blue800),
+                pw.SizedBox(width: 10),
+              ],
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
@@ -193,7 +229,7 @@ Future<ReportFile> buildPdfReport(
                     ),
                   ),
                   pw.Text(
-                    'Informe de tickets de soporte técnico',
+                    'Departamento de IT · Informe de tickets de soporte técnico',
                     style: const pw.TextStyle(
                       fontSize: 11,
                       color: PdfColors.grey700,
@@ -205,7 +241,8 @@ Future<ReportFile> buildPdfReport(
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
-                  pw.Text('Generado: $generatedAt', style: labelStyle),
+                  pw.Text('Emitido por: $responsable', style: labelStyle),
+                  pw.Text('Fecha de emisión: $generatedAtLabel', style: labelStyle),
                   pw.Text(
                     'Total de tickets: ${snapshot.tickets.length}',
                     style: labelStyle,
@@ -222,7 +259,7 @@ Future<ReportFile> buildPdfReport(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           pw.Text(
-            'Grupo MACSA · Departamento de IT',
+            'Grupo MACSA · Departamento de IT · Documento generado automáticamente',
             style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
           ),
           pw.Text(

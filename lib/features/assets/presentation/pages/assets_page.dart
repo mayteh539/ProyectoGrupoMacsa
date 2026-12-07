@@ -96,8 +96,7 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
     final administracionSeleccionada =
         idDepartamento != null &&
         departamentos.value?.any(
-              (d) =>
-                  d.idDepartamento == idDepartamento && d.esAdministracion,
+              (d) => d.idDepartamento == idDepartamento && d.esAdministracion,
             ) ==
             true;
 
@@ -123,10 +122,10 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                 label: const Text('Solo lectura'),
               ),
             ),
-          IconButton(
+          AppHeaderActionButton(
             tooltip: 'Actualizar',
             onPressed: () => ref.read(assetsProvider.notifier).refresh(),
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Icons.refresh_rounded, size: 21),
           ),
           const NotificationsBell(),
         ],
@@ -161,11 +160,14 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                 ),
                 const SizedBox(width: 12),
                 SizedBox(
-                  width: MediaQuery.sizeOf(context).width < 600 ? 130 : null,
+                  // DropdownButton usa isExpanded, por lo que necesita un
+                  // ancho acotado tambien en pantallas anchas (web/escritorio).
+                  width: MediaQuery.sizeOf(context).width < 600 ? 130 : 200,
                   child: departamentos.when(
                     data: (items) => DropdownButton<int?>(
                       isExpanded: true,
-                      value: items.any((d) => d.idDepartamento == idDepartamento)
+                      value:
+                          items.any((d) => d.idDepartamento == idDepartamento)
                           ? idDepartamento
                           : null,
                       hint: const Text('Depto.'),
@@ -487,7 +489,8 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                           isExpanded: true,
                           decoration: InputDecoration(
                             labelText: 'Empleado responsable',
-                            helperText: empleados
+                            helperText:
+                                empleados
                                         .where(
                                           (e) =>
                                               e.idEmpleado ==
@@ -573,11 +576,7 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
       },
     );
 
-    codigo.dispose();
-    nombre.dispose();
-    marca.dispose();
-    modelo.dispose();
-    serie.dispose();
+    disposeDialogControllers([codigo, nombre, marca, modelo, serie]);
   }
 
   Future<void> _confirmDelete(BuildContext context, Equipo equipo) async {

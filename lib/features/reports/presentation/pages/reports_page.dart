@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/models/ticket_catalog.dart';
 import '../../../../core/providers/catalogs_provider.dart';
 import '../../../../core/services/report_downloader.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../assets/domain/entities/equipo.dart';
 import '../../../assets/presentation/providers/assets_provider.dart';
 import '../../../auth/domain/entities/usuario.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../notifications/presentation/widgets/notifications_bell.dart';
 import '../../../tickets/domain/entities/ticket.dart';
 import '../../../tickets/presentation/providers/tickets_provider.dart';
@@ -18,6 +21,17 @@ import '../../data/services/report_exporters.dart';
 import '../../domain/entities/report_models.dart';
 import '../providers/reports_provider.dart';
 import '../widgets/failure_chart_widget.dart';
+
+/// Prioridades del informe en tonos corporativos, sin cafe ni rojo.
+const Map<String, Color> _priorityColors = {
+  'BAJA': Color(0xFF64748B),
+  'MEDIA': Color(0xFF0369A1),
+  'ALTA': Color(0xFF0E7490),
+  'CRITICA': Color(0xFF0F3D5E),
+};
+
+Color _priorityColor(String clave) =>
+    _priorityColors[clave.toUpperCase()] ?? AppTheme.secondary;
 
 class ReportsPage extends ConsumerStatefulWidget {
   const ReportsPage({super.key});
@@ -45,6 +59,37 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         '${_twoDigits(now.second)}';
   }
 
+  /// Resumen legible de los filtros para el encabezado y la auditoria.
+  String _resumenFiltros(ReportFilter filter) {
+    final partes = <String>[];
+    if (filter.desde != null || filter.hasta != null) {
+      final desde = filter.desde == null
+          ? 'inicio'
+          : DateFormat('dd/MM/yyyy').format(filter.desde!);
+      final hasta = filter.hasta == null
+          ? 'hoy'
+          : DateFormat('dd/MM/yyyy').format(filter.hasta!);
+      partes.add('Fechas: $desde - $hasta');
+    }
+    if (filter.estado != null) {
+      partes.add('Estado: ${StatusBadge.labelFor(filter.estado!)}');
+    }
+    if (filter.prioridad != null) {
+      partes.add('Prioridad: ${PriorityBadge.labelFor(filter.prioridad!)}');
+    }
+    if (filter.idDepartamento != null) {
+      partes.add(
+        'Departamento: ${filter.departamentoNombre ?? 'ID ${filter.idDepartamento}'}',
+      );
+    }
+    if (filter.idTecnico != null) {
+      partes.add(
+        'Técnico: ${filter.tecnicoNombre ?? 'ID ${filter.idTecnico}'}',
+      );
+    }
+    return partes.isEmpty ? 'Sin filtros: todos los tickets' : partes.join(' · ');
+  }
+
   Future<void> _export(ReportFileType type) async {
     final snapshot = ref.read(reportSnapshotProvider).value;
     if (snapshot == null) {
@@ -56,22 +101,59 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
       return;
     }
 
+    final user = ref.read(authProvider).user;
+    if (user != null && !user.puedeExportarReportes) {
+      showAppSnackBar(
+        context,
+        'Su rol no tiene permiso para exportar informes.',
+        error: true,
+      );
+      return;
+    }
+
     setState(() => _exporting = true);
     try {
       final filter = ref.read(reportFilterProvider);
       final catalog = ref.read(ticketCatalogProvider).value;
       final stamp = _stamp();
+      final filtros = _resumenFiltros(filter);
       final ReportFile file = type == ReportFileType.excel
-          ? buildExcelReport(snapshot, filter, stamp, catalog)
-          : await buildPdfReport(snapshot, filter, stamp, catalog);
+          ? buildExcelReport(
+              snapshot,
+              filter,
+              stamp,
+              catalog: catalog,
+              generatedBy: user?.nombreCompleto,
+            )
+          : await buildPdfReport(
+              snapshot,
+              filter,
+              stamp,
+              catalog: catalog,
+              generatedBy: user?.nombreCompleto,
+            );
 
       final destino = await saveReportBytes(
         file.bytes,
         file.name,
         mimeType: file.mimeType,
       );
+
+      var avisoAuditoria = '';
+      try {
+        await ref
+            .read(reportsRepositoryProvider)
+            .registerExport(
+              formato: type == ReportFileType.excel ? 'XLSX' : 'PDF',
+              total: snapshot.tickets.length,
+              filtros: filtros,
+            );
+      } catch (_) {
+        avisoAuditoria = ' (no se pudo registrar en auditoría)';
+      }
+
       if (!mounted) return;
-      showAppSnackBar(context, '${file.name} · $destino');
+      showAppSnackBar(context, '${file.name} · $destino$avisoAuditoria');
     } catch (error) {
       if (!mounted) return;
       showAppSnackBar(
@@ -167,15 +249,12 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
     final snapshot = ref.watch(reportSnapshotProvider);
     final departamentos = ref.watch(departamentosProvider).value ?? const [];
     final tecnicos = ref.watch(techniciansProvider).value ?? const [];
-    final estados =
-        ref.watch(ticketCatalogProvider).value?.activeEstados ??
-        const <CatalogOption>[];
-    final prioridades =
-        ref.watch(ticketCatalogProvider).value?.activePrioridades ??
-        const <CatalogOption>[];
+    final catalog = ref.watch(ticketCatalogProvider).value;
+    final estados = catalog?.activeEstados ?? const <CatalogOption>[];
+    final prioridades = catalog?.activePrioridades ?? const <CatalogOption>[];
 
     final anchoPantalla = MediaQuery.sizeOf(context).width;
-    final esMovil = anchoPantalla < 600;
+    final esMovil = anchoPantalla < 720;
 
     return Scaffold(
       appBar: AppBar(
@@ -194,7 +273,8 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
           alignment: Alignment.centerLeft,
           child: Text(
             'Reportes',
-            style: Theme.of(context).appBarTheme.titleTextStyle?.copyWith(
+            style:
+                Theme.of(context).appBarTheme.titleTextStyle?.copyWith(
                   fontSize: esMovil ? 18 : null,
                   fontWeight: FontWeight.w700,
                 ) ??
@@ -205,7 +285,9 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
           if (esMovil) ...[
             IconButton(
               tooltip: 'Exportar a Excel',
-              onPressed: _exporting ? null : () => _export(ReportFileType.excel),
+              onPressed: _exporting
+                  ? null
+                  : () => _export(ReportFileType.excel),
               icon: const Icon(Icons.table_view_rounded, size: 20),
               color: Theme.of(context).colorScheme.primary,
               constraints: const BoxConstraints.tightFor(width: 40, height: 48),
@@ -225,7 +307,9 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             Padding(
               padding: const EdgeInsets.only(right: 4),
               child: FilledButton.icon(
-                onPressed: _exporting ? null : () => _export(ReportFileType.excel),
+                onPressed: _exporting
+                    ? null
+                    : () => _export(ReportFileType.excel),
                 icon: const Icon(Icons.table_view_rounded, size: 18),
                 label: const Text('Excel'),
                 style: FilledButton.styleFrom(
@@ -237,7 +321,9 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             Padding(
               padding: const EdgeInsets.only(right: 4),
               child: FilledButton.icon(
-                onPressed: _exporting ? null : () => _export(ReportFileType.pdf),
+                onPressed: _exporting
+                    ? null
+                    : () => _export(ReportFileType.pdf),
                 icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
                 label: const Text('PDF'),
                 style: FilledButton.styleFrom(
@@ -247,146 +333,187 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
               ),
             ),
           ],
-          IconButton(
+          AppHeaderActionButton(
             tooltip: 'Actualizar',
+            compact: esMovil,
             onPressed: _exporting ? null : _refresh,
-            icon: const Icon(Icons.refresh_rounded),
-            constraints: esMovil
-                ? const BoxConstraints.tightFor(width: 40, height: 48)
-                : null,
-            padding: esMovil ? EdgeInsets.zero : null,
-            visualDensity: esMovil ? VisualDensity.compact : null,
+            icon: Icon(Icons.refresh_rounded, size: esMovil ? 20 : 21),
           ),
           NotificationsBell(compact: esMovil),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-          children: [
-            _ReportFilters(
-              filter: filter,
-              departamentos: departamentos,
-              tecnicos: tecnicos,
-              estados: estados,
-              prioridades: prioridades,
-              onDesde: () => _pickDate(desde: true),
-              onHasta: () => _pickDate(desde: false),
-              onClearDesde: () =>
-                  ref.read(reportFilterProvider.notifier).clearDesde(),
-              onClearHasta: () =>
-                  ref.read(reportFilterProvider.notifier).clearHasta(),
-              onEstado: (value) =>
-                  ref.read(reportFilterProvider.notifier).setEstado(value),
-              onDepartamento: (id, nombre) => ref
-                  .read(reportFilterProvider.notifier)
-                  .setDepartamento(id, nombre),
-              onPrioridad: (value) =>
-                  ref.read(reportFilterProvider.notifier).setPrioridad(value),
-              onTecnico: (id, nombre) =>
-                  ref.read(reportFilterProvider.notifier).setTecnico(id, nombre),
-              onReset: () => ref.read(reportFilterProvider.notifier).reset(),
-            ),
-            const SizedBox(height: 16),
-            SectionCard(
-              title: 'Vista previa de métricas',
-              icon: Icons.insights_rounded,
-              trailing: snapshot.value == null
-                  ? null
-                  : Text(
-                      '${snapshot.value!.tickets.length} ticket(s)',
-                      style: Theme.of(context).textTheme.bodySmall,
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1400),
+            child: RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                children: [
+                  _ReportFilters(
+                    filter: filter,
+                    departamentos: departamentos,
+                    tecnicos: tecnicos,
+                    estados: estados,
+                    prioridades: prioridades,
+                    onDesde: () => _pickDate(desde: true),
+                    onHasta: () => _pickDate(desde: false),
+                    onClearFechas: () =>
+                        ref.read(reportFilterProvider.notifier).clearFechas(),
+                    onEstado: (value) => ref
+                        .read(reportFilterProvider.notifier)
+                        .setEstado(value),
+                    onDepartamento: (id, nombre) => ref
+                        .read(reportFilterProvider.notifier)
+                        .setDepartamento(id, nombre),
+                    onPrioridad: (value) => ref
+                        .read(reportFilterProvider.notifier)
+                        .setPrioridad(value),
+                    onTecnico: (id, nombre) => ref
+                        .read(reportFilterProvider.notifier)
+                        .setTecnico(id, nombre),
+                    onReset: () =>
+                        ref.read(reportFilterProvider.notifier).reset(),
+                  ),
+                  const SizedBox(height: 16),
+                  SectionCard(
+                    title: 'Métricas',
+                    icon: Icons.insights_rounded,
+                    child: _asyncContent(snapshot, (data) {
+                      return _MetricsPreview(data: data);
+                    }),
+                  ),
+                  const SizedBox(height: 16),
+                  SectionCard(
+                    title: 'Resultados',
+                    icon: Icons.list_alt_rounded,
+                    child: _asyncContent(
+                      snapshot,
+                      (data) => _ResultsTable(tickets: data.tickets),
                     ),
-              child: _asyncContent(snapshot, (data) {
-                return _MetricsPreview(data: data);
-              }),
-            ),
-            const SizedBox(height: 16),
-            SectionCard(
-              title: 'Resultados filtrados',
-              icon: Icons.list_alt_rounded,
-              child: _asyncContent(
-                snapshot,
-                (data) => _ResultsTable(tickets: data.tickets),
-              ),
-            ),
-            const SizedBox(height: 16),
-            _snapshotCard(
-              title: 'Tickets por categoría',
-              icon: Icons.category_outlined,
-              value: snapshot,
-              builder: (data) => CategoryBarChart(data: data.porCategoria),
-            ),
-            const SizedBox(height: 16),
-            _snapshotCard(
-              title: 'Tickets por prioridad',
-              icon: Icons.flag_outlined,
-              value: snapshot,
-              builder: (data) => DistributionPieChart(
-                data: data.porPrioridad,
-                labelBuilder: PriorityBadge.labelFor,
-                colors: const [
-                  Color(0xFF2E7D32),
-                  Color(0xFF1565C0),
-                  Color(0xFFEF6C00),
-                  Color(0xFFC62828),
+                  ),
+                  const SizedBox(height: 16),
+                  _ChartGrid(
+                    cards: [
+                      _snapshotCard(
+                        title: 'Por categoría',
+                        icon: Icons.category_outlined,
+                        value: snapshot,
+                        builder: (data) =>
+                            CategoryBarChart(data: data.porCategoria),
+                      ),
+                      _snapshotCard(
+                        title: 'Por prioridad',
+                        icon: Icons.flag_outlined,
+                        value: snapshot,
+                        builder: (data) => DistributionPieChart(
+                          data: data.porPrioridad,
+                          labelBuilder: PriorityBadge.labelFor,
+                          colorBuilder: _priorityColor,
+                        ),
+                      ),
+                      _snapshotCard(
+                        title: 'Por departamento',
+                        icon: Icons.apartment_rounded,
+                        value: snapshot,
+                        builder: (data) =>
+                            CategoryBarChart(data: data.porDepartamento),
+                      ),
+                      _snapshotCard(
+                        title: 'Por centro de costo',
+                        icon: Icons.account_tree_outlined,
+                        value: snapshot,
+                        builder: (data) =>
+                            CategoryBarChart(data: data.porCentroCosto),
+                      ),
+                      _snapshotCard(
+                        title: 'Equipos con fallas',
+                        icon: Icons.warning_amber_rounded,
+                        value: snapshot,
+                        builder: (data) => data.topEquipos.isEmpty
+                            ? const Text('Sin datos disponibles.')
+                            : _EquipmentTable(items: data.topEquipos),
+                      ),
+                      _snapshotCard(
+                        title: 'Solicitantes frecuentes',
+                        icon: Icons.people_outline_rounded,
+                        value: snapshot,
+                        builder: (data) => data.topRequesters.isEmpty
+                            ? const Text('Sin datos disponibles.')
+                            : _RequestersTable(items: data.topRequesters),
+                      ),
+                      _snapshotCard(
+                        title: 'Tiempos de resolución',
+                        icon: Icons.timer_outlined,
+                        value: snapshot,
+                        builder: (data) => data.tiemposResolucion.isEmpty
+                            ? const Text('Sin datos disponibles.')
+                            : _ResolutionTable(items: data.tiemposResolucion),
+                      ),
+                      _snapshotCard(
+                        title: 'Satisfacción',
+                        icon: Icons.star_outline_rounded,
+                        value: snapshot,
+                        builder: (data) =>
+                            _Satisfaction(satisfaccion: data.satisfaccion),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            _snapshotCard(
-              title: 'Tickets por departamento',
-              icon: Icons.apartment_rounded,
-              value: snapshot,
-              builder: (data) =>
-                  CategoryBarChart(data: data.porDepartamento),
-            ),
-            const SizedBox(height: 16),
-            _snapshotCard(
-              title: 'Tickets por centro de costo',
-              icon: Icons.account_tree_outlined,
-              value: snapshot,
-              builder: (data) =>
-                  CategoryBarChart(data: data.porCentroCosto),
-            ),
-            const SizedBox(height: 16),
-            _snapshotCard(
-              title: 'Equipos con más fallas',
-              icon: Icons.warning_amber_rounded,
-              value: snapshot,
-              builder: (data) => data.topEquipos.isEmpty
-                  ? const Text('Sin datos disponibles.')
-                  : _EquipmentTable(items: data.topEquipos),
-            ),
-            const SizedBox(height: 16),
-            _snapshotCard(
-              title: 'Solicitantes con más tickets',
-              icon: Icons.people_outline_rounded,
-              value: snapshot,
-              builder: (data) => data.topRequesters.isEmpty
-                  ? const Text('Sin datos disponibles.')
-                  : _RequestersTable(items: data.topRequesters),
-            ),
-            const SizedBox(height: 16),
-            _snapshotCard(
-              title: 'Tiempos de resolución',
-              icon: Icons.timer_outlined,
-              value: snapshot,
-              builder: (data) => data.tiemposResolucion.isEmpty
-                  ? const Text('Sin datos disponibles.')
-                  : _ResolutionTable(items: data.tiemposResolucion),
-            ),
-            const SizedBox(height: 16),
-            _snapshotCard(
-              title: 'Satisfacción de los solicitantes',
-              icon: Icons.star_outline_rounded,
-              value: snapshot,
-              builder: (data) => _Satisfaction(satisfaccion: data.satisfaccion),
-            ),
-          ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Distribuye las tarjetas de gráficos en 2 columnas en Web y 1 en Android.
+class _ChartGrid extends StatelessWidget {
+  const _ChartGrid({required this.cards});
+
+  final List<Widget> cards;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final dosColumnas = constraints.maxWidth >= 980;
+        if (!dosColumnas) {
+          return Column(
+            children: [
+              for (var i = 0; i < cards.length; i++) ...[
+                if (i > 0) const SizedBox(height: 16),
+                cards[i],
+              ],
+            ],
+          );
+        }
+
+        final filas = <Widget>[];
+        for (var i = 0; i < cards.length; i += 2) {
+          final tieneSegunda = i + 1 < cards.length;
+          filas.add(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: cards[i]),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: tieneSegunda ? cards[i + 1] : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          );
+          if (i + 2 < cards.length) {
+            filas.add(const SizedBox(height: 16));
+          }
+        }
+        return Column(children: filas);
+      },
     );
   }
 }
@@ -400,8 +527,7 @@ class _ReportFilters extends StatelessWidget {
     required this.prioridades,
     required this.onDesde,
     required this.onHasta,
-    required this.onClearDesde,
-    required this.onClearHasta,
+    required this.onClearFechas,
     required this.onEstado,
     required this.onDepartamento,
     required this.onPrioridad,
@@ -416,8 +542,7 @@ class _ReportFilters extends StatelessWidget {
   final List<CatalogOption> prioridades;
   final VoidCallback onDesde;
   final VoidCallback onHasta;
-  final VoidCallback onClearDesde;
-  final VoidCallback onClearHasta;
+  final VoidCallback onClearFechas;
   final ValueChanged<String?> onEstado;
   final void Function(int? id, String? nombre) onDepartamento;
   final ValueChanged<String?> onPrioridad;
@@ -426,205 +551,388 @@ class _ReportFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ancho = MediaQuery.sizeOf(context).width;
-    final esMovil = ancho < 600;
-    final anchoCampo = esMovil
-        ? (ancho - 64).clamp(200.0, 360.0).toDouble()
-        : 210.0;
-    final anchoFecha = esMovil ? anchoCampo - 52 : 210.0;
+    final esMovil = MediaQuery.sizeOf(context).width < 600;
+
+    final limpiar = OutlinedButton.icon(
+      onPressed: filter.tieneFiltros ? onReset : null,
+      icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+      label: const Text('Limpiar'),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        backgroundColor: filter.tieneFiltros
+            ? const Color(0xFFEAF2F7)
+            : AppTheme.scaffoldBackground,
+        foregroundColor: filter.tieneFiltros
+            ? AppTheme.primary
+            : AppTheme.inkMuted,
+        side: BorderSide(
+          color: filter.tieneFiltros
+              ? AppTheme.primary.withValues(alpha: 0.25)
+              : AppTheme.border,
+        ),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(10)),
+        ),
+        textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+      ),
+    );
+    final limpiarCompacto = IconButton(
+      tooltip: 'Limpiar filtros',
+      onPressed: filter.tieneFiltros ? onReset : null,
+      icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+      style: IconButton.styleFrom(
+        backgroundColor: filter.tieneFiltros
+            ? const Color(0xFFEAF2F7)
+            : AppTheme.scaffoldBackground,
+        foregroundColor: filter.tieneFiltros
+            ? AppTheme.primary
+            : AppTheme.inkMuted,
+        side: BorderSide(
+          color: filter.tieneFiltros
+              ? AppTheme.primary.withValues(alpha: 0.25)
+              : AppTheme.border,
+        ),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(10)),
+        ),
+        minimumSize: const Size(36, 36),
+        maximumSize: const Size(36, 36),
+        padding: EdgeInsets.zero,
+      ),
+    );
+
+    final rangoFechas = _DateRangeControl(
+      desde: filter.desde,
+      hasta: filter.hasta,
+      onDesde: onDesde,
+      onHasta: onHasta,
+      onClear: filter.desde == null && filter.hasta == null
+          ? null
+          : onClearFechas,
+    );
+
+    final estadoItems = <DropdownMenuItem<String?>>[
+      const DropdownMenuItem<String?>(value: null, child: Text('Todos')),
+      ...estados.map(
+        (estado) => DropdownMenuItem<String?>(
+          value: estado.clave,
+          child: Text(
+            estado.etiqueta,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    ];
+    if (filter.estado != null &&
+        !estados.any((estado) => estado.clave == filter.estado)) {
+      estadoItems.add(
+        DropdownMenuItem<String?>(
+          value: filter.estado,
+          child: Text(
+            StatusBadge.labelFor(filter.estado!),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      );
+    }
+
+    final departamentoItems = <DropdownMenuItem<int?>>[
+      const DropdownMenuItem<int?>(value: null, child: Text('Todos')),
+      ...departamentos.map(
+        (departamento) => DropdownMenuItem<int?>(
+          value: departamento.idDepartamento,
+          child: Text(
+            departamento.nombreDepartamento,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    ];
+    if (filter.idDepartamento != null &&
+        !departamentos.any(
+          (departamento) =>
+              departamento.idDepartamento == filter.idDepartamento,
+        )) {
+      departamentoItems.add(
+        DropdownMenuItem<int?>(
+          value: filter.idDepartamento,
+          child: Text(
+            filter.departamentoNombre ?? 'Departamento',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      );
+    }
+
+    final prioridadItems = <DropdownMenuItem<String?>>[
+      const DropdownMenuItem<String?>(value: null, child: Text('Todas')),
+      ...prioridades.map(
+        (prioridad) => DropdownMenuItem<String?>(
+          value: prioridad.clave,
+          child: Text(
+            prioridad.etiqueta,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    ];
+    if (filter.prioridad != null &&
+        !prioridades.any((prioridad) => prioridad.clave == filter.prioridad)) {
+      prioridadItems.add(
+        DropdownMenuItem<String?>(
+          value: filter.prioridad,
+          child: Text(
+            PriorityBadge.labelFor(filter.prioridad!),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      );
+    }
+
+    final tecnicoItems = <DropdownMenuItem<int?>>[
+      const DropdownMenuItem<int?>(value: null, child: Text('Todos')),
+      ...tecnicos.map(
+        (tecnico) => DropdownMenuItem<int?>(
+          value: tecnico.idUsuario,
+          child: Text(
+            tecnico.nombreCompleto,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    ];
+    if (filter.idTecnico != null &&
+        !tecnicos.any((tecnico) => tecnico.idUsuario == filter.idTecnico)) {
+      tecnicoItems.add(
+        DropdownMenuItem<int?>(
+          value: filter.idTecnico,
+          child: Text(
+            filter.tecnicoNombre ?? 'Técnico',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      );
+    }
+
+    final estadoField = DropdownButtonFormField<String?>(
+      key: ValueKey('reporte-estado-${filter.estado}'),
+      initialValue: filter.estado,
+      isExpanded: true,
+      decoration: _filterDecoration('Estado'),
+      items: estadoItems,
+      onChanged: onEstado,
+    );
+
+    final departamentoField = DropdownButtonFormField<int?>(
+      key: ValueKey('reporte-departamento-${filter.idDepartamento}'),
+      initialValue: filter.idDepartamento,
+      isExpanded: true,
+      decoration: _filterDecoration('Departamento'),
+      items: departamentoItems,
+      onChanged: (id) {
+        final nombre = departamentos
+            .where((item) => item.idDepartamento == id)
+            .map((item) => item.nombreDepartamento)
+            .firstOrNull;
+        onDepartamento(id, nombre);
+      },
+    );
+
+    final prioridadField = DropdownButtonFormField<String?>(
+      key: ValueKey('reporte-prioridad-${filter.prioridad}'),
+      initialValue: filter.prioridad,
+      isExpanded: true,
+      decoration: _filterDecoration('Prioridad'),
+      items: prioridadItems,
+      onChanged: onPrioridad,
+    );
+
+    final tecnicoField = DropdownButtonFormField<int?>(
+      key: ValueKey('reporte-tecnico-${filter.idTecnico}'),
+      initialValue: filter.idTecnico,
+      isExpanded: true,
+      decoration: _filterDecoration('Técnico'),
+      items: tecnicoItems,
+      onChanged: (id) {
+        final nombre = tecnicos
+            .where((item) => item.idUsuario == id)
+            .map((item) => item.nombreCompleto)
+            .firstOrNull;
+        onTecnico(id, nombre);
+      },
+    );
 
     return SectionCard(
-      title: 'Filtros del informe',
+      title: 'Filtros',
       icon: Icons.filter_alt_rounded,
-      trailing: TextButton.icon(
-        onPressed: filter.tieneFiltros ? onReset : null,
-        icon: const Icon(Icons.clear_all_rounded, size: 16),
-        label: const Text('Limpiar'),
+      trailing: esMovil ? limpiarCompacto : limpiar,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 1000) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(width: 330, child: rangoFechas),
+                const SizedBox(width: 10),
+                Expanded(child: estadoField),
+                const SizedBox(width: 10),
+                Expanded(child: departamentoField),
+                const SizedBox(width: 10),
+                Expanded(child: prioridadField),
+                const SizedBox(width: 10),
+                Expanded(child: tecnicoField),
+              ],
+            );
+          }
+
+          final dosColumnas = constraints.maxWidth >= 620;
+          final anchoItem = dosColumnas
+              ? (constraints.maxWidth - 10) / 2
+              : constraints.maxWidth;
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              SizedBox(width: constraints.maxWidth, child: rangoFechas),
+              SizedBox(width: anchoItem, child: estadoField),
+              SizedBox(width: anchoItem, child: departamentoField),
+              SizedBox(width: anchoItem, child: prioridadField),
+              SizedBox(width: anchoItem, child: tecnicoField),
+            ],
+          );
+        },
       ),
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 10,
+    );
+  }
+}
+
+InputDecoration _filterDecoration(String label) => InputDecoration(
+  labelText: label,
+  isDense: true,
+  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+);
+
+class _DateRangeControl extends StatelessWidget {
+  const _DateRangeControl({
+    required this.desde,
+    required this.hasta,
+    required this.onDesde,
+    required this.onHasta,
+    required this.onClear,
+  });
+
+  final DateTime? desde;
+  final DateTime? hasta;
+  final VoidCallback onDesde;
+  final VoidCallback onHasta;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final formato = DateFormat('dd/MM/yyyy');
+    return Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: Row(
         children: [
-          SizedBox(
-            width: anchoFecha,
-            child: _DateButton(
+          const SizedBox(width: 10),
+          const Icon(
+            Icons.calendar_month_outlined,
+            size: 17,
+            color: AppTheme.secondary,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: _DateSegment(
               label: 'Desde',
-              value: filter.desde,
+              value: desde == null ? 'Sin límite' : formato.format(desde!),
               onTap: onDesde,
             ),
           ),
-          SizedBox(
-            width: esMovil ? 40 : 48,
-            child: IconButton(
-              tooltip: 'Quitar fecha desde',
-              onPressed: filter.desde == null ? null : onClearDesde,
-              icon: const Icon(Icons.event_busy_rounded, size: 18),
-              constraints: const BoxConstraints.tightFor(height: 48),
-              padding: EdgeInsets.zero,
-              visualDensity: VisualDensity.compact,
-            ),
-          ),
-          SizedBox(
-            width: anchoFecha,
-            child: _DateButton(
+          Container(width: 1, height: 24, color: AppTheme.border),
+          Expanded(
+            child: _DateSegment(
               label: 'Hasta',
-              value: filter.hasta,
+              value: hasta == null ? 'Sin límite' : formato.format(hasta!),
               onTap: onHasta,
             ),
           ),
-          SizedBox(
-            width: esMovil ? 40 : 48,
-            child: IconButton(
-              tooltip: 'Quitar fecha hasta',
-              onPressed: filter.hasta == null ? null : onClearHasta,
-              icon: const Icon(Icons.event_busy_rounded, size: 18),
-              constraints: const BoxConstraints.tightFor(height: 48),
-              padding: EdgeInsets.zero,
+          if (onClear != null)
+            IconButton(
+              tooltip: 'Limpiar fechas',
+              onPressed: onClear,
+              icon: const Icon(Icons.close_rounded, size: 15),
+              color: AppTheme.secondary,
               visualDensity: VisualDensity.compact,
-            ),
-          ),
-          SizedBox(
-            width: anchoCampo,
-            child: DropdownButtonFormField<String?>(
-              initialValue: filter.estado,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Estado del ticket',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-              items: [
-                const DropdownMenuItem<String?>(
-                  value: null,
-                  child: Text('Todos los estados'),
-                ),
-                ...estados.map(
-                  (estado) => DropdownMenuItem<String?>(
-                    value: estado.clave,
-                    child: Text(estado.etiqueta),
-                  ),
-                ),
-              ],
-              onChanged: onEstado,
-            ),
-          ),
-          SizedBox(
-            width: anchoCampo,
-            child: DropdownButtonFormField<int?>(
-              initialValue: filter.idDepartamento,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Departamento',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-              items: [
-                const DropdownMenuItem<int?>(
-                  value: null,
-                  child: Text('Todos los departamentos'),
-                ),
-                ...departamentos.map(
-                  (departamento) => DropdownMenuItem<int?>(
-                    value: departamento.idDepartamento,
-                    child: Text(departamento.nombreDepartamento),
-                  ),
-                ),
-              ],
-              onChanged: (id) {
-                final nombre = departamentos
-                    .where((item) => item.idDepartamento == id)
-                    .map((item) => item.nombreDepartamento)
-                    .firstOrNull;
-                onDepartamento(id, nombre);
-              },
-            ),
-          ),
-          SizedBox(
-            width: anchoCampo,
-            child: DropdownButtonFormField<String?>(
-              initialValue: filter.prioridad,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Prioridad',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-              items: [
-                const DropdownMenuItem<String?>(
-                  value: null,
-                  child: Text('Todas las prioridades'),
-                ),
-                ...prioridades.map(
-                  (prioridad) => DropdownMenuItem<String?>(
-                    value: prioridad.clave,
-                    child: Text(prioridad.etiqueta),
-                  ),
-                ),
-              ],
-              onChanged: onPrioridad,
-            ),
-          ),
-          SizedBox(
-            width: anchoCampo,
-            child: DropdownButtonFormField<int?>(
-              initialValue: filter.idTecnico,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Técnico asignado',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-              items: [
-                const DropdownMenuItem<int?>(
-                  value: null,
-                  child: Text('Todos los técnicos'),
-                ),
-                ...tecnicos.map(
-                  (tecnico) => DropdownMenuItem<int?>(
-                    value: tecnico.idUsuario,
-                    child: Text(tecnico.nombreCompleto),
-                  ),
-                ),
-              ],
-              onChanged: (id) {
-                final nombre = tecnicos
-                    .where((item) => item.idUsuario == id)
-                    .map((item) => item.nombreCompleto)
-                    .firstOrNull;
-                onTecnico(id, nombre);
-              },
-            ),
-          ),
+              constraints: const BoxConstraints.tightFor(width: 34, height: 40),
+              padding: EdgeInsets.zero,
+            )
+          else
+            const SizedBox(width: 8),
         ],
       ),
     );
   }
 }
 
-class _DateButton extends StatelessWidget {
-  const _DateButton({
+class _DateSegment extends StatelessWidget {
+  const _DateSegment({
     required this.label,
     required this.value,
     required this.onTap,
   });
 
   final String label;
-  final DateTime? value;
+  final String value;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: const Icon(Icons.calendar_month_outlined, size: 18),
-      label: Text(
-        value == null
-            ? '$label: sin límite'
-            : '$label: ${DateFormat('dd/MM/yyyy').format(value!)}',
-        maxLines: 2,
-      ),
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 8,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.4,
+                color: AppTheme.secondary,
+              ),
+            ),
+            const SizedBox(height: 1),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.ink,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -632,11 +940,6 @@ class _DateButton extends StatelessWidget {
 
 class _MetricsPreview extends StatelessWidget {
   const _MetricsPreview({required this.data});
-
-  static const _navy = Color(0xFF0F3D5E);
-  static const _ink = Color(0xFF0F172A);
-  static const _border = Color(0xFFE2E8F0);
-  static const _muted = Color(0xFF475569);
 
   final ReportSnapshot data;
 
@@ -664,49 +967,38 @@ class _MetricsPreview extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final ancho = constraints.maxWidth;
-        final columnas = ancho >= 280 ? 3 : 2;
-        final anchoCelda = ancho / columnas;
-        final filas = <List<_Metrica>>[];
-        for (var i = 0; i < metricas.length; i += columnas) {
-          filas.add(metricas.skip(i).take(columnas).toList());
-        }
+        final columnas = constraints.maxWidth >= 1040
+            ? 6
+            : constraints.maxWidth >= 620
+            ? 3
+            : 2;
+        const spacing = 10.0;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                color: Colors.white,
-                child: Table(
-                  columnWidths: {
-                    for (var i = 0; i < columnas; i++)
-                      i: FixedColumnWidth(anchoCelda),
-                  },
-                  border: TableBorder.all(color: _border, width: 1),
-                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                  children: [
-                    for (final fila in filas)
-                      TableRow(
-                        children: [
-                          for (final metrica in fila)
-                            _MetricaCell(metrica: metrica),
-                        ],
-                      ),
+        final filas = <Widget>[];
+        for (var i = 0; i < metricas.length; i += columnas) {
+          final grupo = metricas.skip(i).take(columnas).toList();
+          filas.add(
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var j = 0; j < columnas; j++) ...[
+                    if (j > 0) const SizedBox(width: spacing),
+                    Expanded(
+                      child: j < grupo.length
+                          ? _MetricaTile(metrica: grupo[j])
+                          : const SizedBox.shrink(),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              'Totales por estado: ${data.totalesPorEstado.entries.map((entry) => '${StatusBadge.labelFor(entry.key)} ${entry.value}').join(' · ')}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: _muted,
-                  ),
-            ),
-          ],
-        );
+          );
+          if (i + columnas < metricas.length) {
+            filas.add(const SizedBox(height: spacing));
+          }
+        }
+        return Column(children: filas);
       },
     );
   }
@@ -720,44 +1012,52 @@ class _Metrica {
   final IconData icon;
 }
 
-class _MetricaCell extends StatelessWidget {
-  const _MetricaCell({required this.metrica});
+class _MetricaTile extends StatelessWidget {
+  const _MetricaTile({required this.metrica});
 
   final _Metrica metrica;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: AppTheme.scaffoldBackground,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.border),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              Icon(metrica.icon, size: 14, color: _MetricsPreview._navy),
+              Icon(metrica.icon, size: 15, color: AppTheme.primary),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   metrica.label,
                   maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: _MetricsPreview._ink,
+                    fontSize: 10.5,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.inkMuted,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             metrica.value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 18,
-              height: 1,
+              fontSize: 20,
+              height: 1.05,
               fontWeight: FontWeight.w800,
-              color: _MetricsPreview._ink,
+              color: AppTheme.ink,
             ),
           ),
         ],
@@ -766,82 +1066,160 @@ class _MetricaCell extends StatelessWidget {
   }
 }
 
-class _ResultsTable extends StatelessWidget {
+class _ResultsTable extends StatefulWidget {
   const _ResultsTable({required this.tickets});
-
-  static const _maxFilas = 50;
 
   final List<Ticket> tickets;
 
   @override
+  State<_ResultsTable> createState() => _ResultsTableState();
+}
+
+class _ResultsTableState extends State<_ResultsTable> {
+  static const _maxFilas = 50;
+  static const _anchoMinimo = 1240.0;
+
+  final ScrollController _horizontalController = ScrollController();
+
+  @override
+  void dispose() {
+    _horizontalController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final tickets = widget.tickets;
     if (tickets.isEmpty) {
-      return const Text('No hay tickets con los filtros seleccionados.');
+      return const Text('Sin resultados.');
     }
 
     final filas = tickets.take(_maxFilas).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          filas.length == tickets.length
-              ? '${tickets.length} ticket(s) en el resultado.'
-              : 'Mostrando ${filas.length} de ${tickets.length} ticket(s). '
-                  'Exporta el informe para ver el detalle completo.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            columns: const [
-              DataColumn(label: Text('Código')),
-              DataColumn(label: Text('Fecha')),
-              DataColumn(label: Text('Departamento')),
-              DataColumn(label: Text('Empleado')),
-              DataColumn(label: Text('Centro de costo')),
-              DataColumn(label: Text('Equipo')),
-              DataColumn(label: Text('Técnico')),
-              DataColumn(label: Text('Prioridad')),
-              DataColumn(label: Text('Estado')),
-              DataColumn(label: Text('Asunto')),
-              DataColumn(label: Text('Resolución')),
-            ],
-            rows: [
-              for (final ticket in filas)
-                DataRow(
-                  cells: [
-                    DataCell(Text(ticket.folio)),
-                    DataCell(Text(formatFechaCorta(ticket.fechaCreacion))),
-                    DataCell(Text(ticket.nombreDepartamento)),
-                    DataCell(Text(ticket.empleadoLabel)),
-                    DataCell(Text(ticket.areaCentroCostoLabel)),
-                    DataCell(Text(ticket.nombreEquipo)),
-                    DataCell(
-                      Text(
-                        ticket.tecnico?.trim().isNotEmpty == true
-                            ? ticket.tecnico!
-                            : 'Sin asignar',
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final anchoTabla = constraints.maxWidth < _anchoMinimo
+              ? _anchoMinimo
+              : constraints.maxWidth;
+          return Scrollbar(
+            controller: _horizontalController,
+            thumbVisibility: true,
+            child: SingleChildScrollView(
+              controller: _horizontalController,
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: anchoTabla),
+                child: DataTable(
+                  headingRowColor: const WidgetStatePropertyAll(
+                    AppTheme.surfaceSubtle,
+                  ),
+                  headingTextStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.ink,
+                  ),
+                  dataTextStyle: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.ink,
+                  ),
+                  horizontalMargin: 12,
+                  columnSpacing: 16,
+                  dataRowMinHeight: 44,
+                  dataRowMaxHeight: 60,
+                  columns: const [
+                    DataColumn(label: Text('Código')),
+                    DataColumn(label: Text('Fecha')),
+                    DataColumn(label: Text('Departamento')),
+                    DataColumn(label: Text('Empleado')),
+                    DataColumn(label: Text('Centro costo')),
+                    DataColumn(label: Text('Equipo')),
+                    DataColumn(label: Text('Técnico')),
+                    DataColumn(label: Text('Prioridad')),
+                    DataColumn(label: Text('Estado')),
+                    DataColumn(label: Text('Acción')),
+                  ],
+                  rows: [
+                    for (final ticket in filas)
+                      DataRow(
+                        cells: [
+                          DataCell(Text(ticket.folio)),
+                          DataCell(
+                            Text(formatFechaCorta(ticket.fechaCreacion)),
+                          ),
+                          DataCell(
+                            _CeldaTexto(texto: ticket.nombreDepartamento),
+                          ),
+                          DataCell(_CeldaTexto(texto: ticket.empleadoLabel)),
+                          DataCell(
+                            _CeldaTexto(texto: ticket.areaCentroCostoLabel),
+                          ),
+                          DataCell(_CeldaTexto(texto: ticket.nombreEquipo)),
+                          DataCell(
+                            _CeldaTexto(
+                              texto: ticket.tecnico?.trim().isNotEmpty == true
+                                  ? ticket.tecnico!
+                                  : 'Sin asignar',
+                            ),
+                          ),
+                          DataCell(
+                            Text(PriorityBadge.labelFor(ticket.prioridad)),
+                          ),
+                          DataCell(Text(StatusBadge.labelFor(ticket.estado))),
+                          DataCell(
+                            IconButton(
+                              tooltip: 'Ver detalle del ticket',
+                              onPressed: () => context.push(
+                                '/tickets/${ticket.idTicket}'
+                                '?folio=${Uri.encodeComponent(ticket.folio)}',
+                              ),
+                              icon: const Icon(
+                                Icons.open_in_new_rounded,
+                                size: 17,
+                              ),
+                              color: AppTheme.accentBlue,
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 34,
+                                height: 34,
+                              ),
+                              padding: EdgeInsets.zero,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    DataCell(Text(PriorityBadge.labelFor(ticket.prioridad))),
-                    DataCell(Text(StatusBadge.labelFor(ticket.estado))),
-                    DataCell(
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 240),
-                        child: Text(
-                          ticket.asunto,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    DataCell(Text(formatFechaCorta(ticket.fechaResolucion))),
                   ],
                 ),
-            ],
-          ),
-        ),
-      ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Texto de celda con ancho acotado y elipsis para no romper la tabla.
+class _CeldaTexto extends StatelessWidget {
+  const _CeldaTexto({required this.texto});
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 150),
+      child: Text(
+        texto,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 12, color: AppTheme.ink),
+      ),
     );
   }
 }
@@ -883,7 +1261,7 @@ class _EquipmentTable extends StatelessWidget {
               ),
               _CountPill(
                 value: items[i].totalTickets,
-                color: const Color(0xFF0B5FA5),
+                color: AppTheme.accentBlue,
               ),
             ],
           ),
@@ -908,14 +1286,13 @@ class _RequestersTable extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 14,
-                backgroundColor: chartPalette[i % chartPalette.length]
-                    .withValues(alpha: 0.14),
+                backgroundColor: AppTheme.accentTeal.withValues(alpha: 0.14),
                 child: Text(
                   '${i + 1}',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color: chartPalette[i % chartPalette.length],
+                    color: AppTheme.accentTeal,
                   ),
                 ),
               ),
@@ -943,7 +1320,7 @@ class _RequestersTable extends StatelessWidget {
               ),
               _CountPill(
                 value: items[i].totalTickets,
-                color: const Color(0xFF6A1B9A),
+                color: AppTheme.accentTeal,
               ),
             ],
           ),
@@ -993,7 +1370,7 @@ class _ResolutionTable extends StatelessWidget {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF00897B).withValues(alpha: 0.12),
+                  color: AppTheme.accentTeal.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -1001,7 +1378,7 @@ class _ResolutionTable extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF00695C),
+                    color: AppTheme.accentTeal,
                   ),
                 ),
               ),
@@ -1058,22 +1435,22 @@ class _Satisfaction extends StatelessWidget {
               value: satisfaccion.promedioSatisfaccion == null
                   ? '—'
                   : '${satisfaccion.promedioSatisfaccion!.toStringAsFixed(1)}/5',
-              color: const Color(0xFFF9A825),
+              color: AppTheme.accentBlue,
             ),
             _SatisfactionStat(
               label: 'Encuestas',
               value: '${satisfaccion.totalEncuestas}',
-              color: const Color(0xFF0B5FA5),
+              color: AppTheme.primary,
             ),
             _SatisfactionStat(
               label: 'Solucionados',
               value: '${satisfaccion.solucionados}',
-              color: const Color(0xFF2E7D32),
+              color: AppTheme.accentTeal,
             ),
             _SatisfactionStat(
               label: 'No solucionados',
               value: '${satisfaccion.noSolucionados}',
-              color: const Color(0xFFC62828),
+              color: AppTheme.danger,
             ),
           ],
         ),

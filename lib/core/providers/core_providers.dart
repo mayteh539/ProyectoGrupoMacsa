@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_config.dart';
 import '../network/api_client.dart';
+import '../services/notification_service.dart';
+import '../services/push_notification_service.dart';
 import '../sockets/socket_service.dart';
 import '../storage/token_storage.dart';
 
@@ -41,4 +43,14 @@ final socketServiceProvider = Provider<SocketService>((ref) {
   final service = SocketService();
   ref.onDispose(service.dispose);
   return service;
+});
+
+final notificationServiceProvider = Provider<NotificationService>((ref) {
+  return NotificationService.instance;
+});
+
+final pushNotificationServiceProvider = Provider<PushNotificationService>((
+  ref,
+) {
+  return PushNotificationService.instance;
 });

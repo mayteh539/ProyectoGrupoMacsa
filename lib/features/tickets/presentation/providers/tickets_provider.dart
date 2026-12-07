@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/upload_file.dart';
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../auth/domain/entities/usuario.dart';
 import '../../data/datasources/tickets_remote_datasource.dart';
@@ -15,6 +16,40 @@ final ticketsRepositoryProvider = Provider<TicketsRepository>((ref) {
     TicketsRemoteDataSource(ref.watch(apiClientProvider)),
   );
 });
+
+/// Agrupaciones visibles en la barra superior de Tickets.
+/// El backend sigue recibiendo estados concretos; el agrupamiento se aplica
+/// en cliente para no depender de valores especiales en la API.
+enum TicketTab { todos, pendientes, enProceso, terminados }
+
+const _pendientesEstados = <String>{'ABIERTO', 'ASIGNADO'};
+const _terminadosEstados = <String>{'RESUELTO', 'CERRADO', 'CANCELADO'};
+
+extension TicketTabX on TicketTab {
+  String get label => switch (this) {
+        TicketTab.todos => 'Todos',
+        TicketTab.pendientes => 'Pendientes',
+        TicketTab.enProceso => 'En proceso',
+        TicketTab.terminados => 'Terminados',
+      };
+
+  bool matches(Ticket ticket) => switch (this) {
+        TicketTab.todos => true,
+        TicketTab.pendientes => _pendientesEstados.contains(ticket.estado),
+        TicketTab.enProceso => ticket.estado == 'EN_PROCESO',
+        TicketTab.terminados => _terminadosEstados.contains(ticket.estado),
+      };
+}
+
+final ticketTabProvider =
+    NotifierProvider<TicketTabNotifier, TicketTab>(TicketTabNotifier.new);
+
+class TicketTabNotifier extends Notifier<TicketTab> {
+  @override
+  TicketTab build() => TicketTab.todos;
+
+  void select(TicketTab tab) => state = tab;
+}
 
 final ticketFilterProvider =
     NotifierProvider<TicketFilterNotifier, TicketFilter>(
@@ -83,31 +118,43 @@ final ticketsProvider = AsyncNotifierProvider<TicketsNotifier, TicketsPageData>(
 class TicketsNotifier extends AsyncNotifier<TicketsPageData> {
   static const int _pageSize = 20;
 
+  TicketFilter _filterSinEstado() =>
+      ref.read(ticketFilterProvider).copyWith(clearEstado: true);
+
+  List<Ticket> _aplicarPestana(List<Ticket> items, TicketTab tab) =>
+      items.where((ticket) => tab.matches(ticket)).toList();
+
   @override
   Future<TicketsPageData> build() async {
-    final filter = ref.watch(ticketFilterProvider);
+    final filter = ref.watch(ticketFilterProvider).copyWith(clearEstado: true);
+    final tab = ref.watch(ticketTabProvider);
     final result = await ref
         .read(ticketsRepositoryProvider)
         .list(filter: filter, page: 1, limit: _pageSize);
+    final items = _aplicarPestana(result.data, tab);
+
     return TicketsPageData(
-      items: result.data,
+      items: items,
       page: result.page,
       totalPages: result.totalPages,
-      total: result.total,
+      total: items.length,
     );
   }
 
   Future<void> refresh() async {
-    final filter = ref.read(ticketFilterProvider);
+    final filter = _filterSinEstado();
+    final tab = ref.read(ticketTabProvider);
     final result = await ref
         .read(ticketsRepositoryProvider)
         .list(filter: filter, page: 1, limit: _pageSize);
+    final items = _aplicarPestana(result.data, tab);
+
     state = AsyncData(
       TicketsPageData(
-        items: result.data,
+        items: items,
         page: result.page,
         totalPages: result.totalPages,
-        total: result.total,
+        total: items.length,
       ),
     );
   }
@@ -116,25 +163,33 @@ class TicketsNotifier extends AsyncNotifier<TicketsPageData> {
     final current = state.value;
     if (current == null || !current.hasMore) return;
 
-    final filter = ref.read(ticketFilterProvider);
     final result = await ref
         .read(ticketsRepositoryProvider)
-        .list(filter: filter, page: current.page + 1, limit: _pageSize);
+        .list(filter: _filterSinEstado(), page: current.page + 1, limit: _pageSize);
+    final items = _aplicarPestana(result.data, ref.read(ticketTabProvider));
 
     state = AsyncData(
       current.copyWith(
-        items: [...current.items, ...result.data],
+        items: [...current.items, ...items],
         page: result.page,
         totalPages: result.totalPages,
-        total: result.total,
+        total: current.items.length + items.length,
       ),
     );
   }
 }
 
 final ticketDetailProvider = FutureProvider.autoDispose
-    .family<TicketDetail, int>((ref, id) {
-      return ref.watch(ticketsRepositoryProvider).getDetail(id);
+    .family<TicketDetail, Object>((ref, idOrFolio) {
+      return ref
+          .watch(ticketsRepositoryProvider)
+          .getDetail(idOrFolio)
+          .timeout(
+            const Duration(seconds: 12),
+            onTimeout: () => throw const ApiException(
+              'El servidor tardo demasiado en responder. Por favor intente de nuevo.',
+            ),
+          );
     });
 
 final ticketSummaryProvider = FutureProvider<TicketSummary>((ref) {

@@ -2,11 +2,14 @@ import '../../../tickets/domain/entities/ticket.dart';
 
 /// Periodos rapidos del centro de mando. A diferencia de Reportes, no se usan
 /// fechas arbitrarias: solo rangos predefinidos que se recalculan al instante.
-enum DashboardPeriod { hoy, sieteDias, esteMes, esteAnio }
+/// `enVivo` es la vista general: no impone rango historico.
+enum DashboardPeriod { enVivo, hoy, sieteDias, esteMes, esteAnio }
 
 extension DashboardPeriodX on DashboardPeriod {
   String get label {
     switch (this) {
+      case DashboardPeriod.enVivo:
+        return '● En vivo';
       case DashboardPeriod.hoy:
         return 'Hoy';
       case DashboardPeriod.sieteDias:
@@ -18,9 +21,15 @@ extension DashboardPeriodX on DashboardPeriod {
     }
   }
 
-  DateTime startOf(DateTime now) {
+  bool get esEnVivo => this == DashboardPeriod.enVivo;
+
+  /// Inicio del rango. En vivo no tiene limite inferior, por eso es null.
+  DateTime? startOfOrNull(DateTime now) {
+    if (esEnVivo) return null;
     final hoy = DateTime(now.year, now.month, now.day);
     switch (this) {
+      case DashboardPeriod.enVivo:
+        return null;
       case DashboardPeriod.hoy:
         return hoy;
       case DashboardPeriod.sieteDias:
@@ -31,6 +40,9 @@ extension DashboardPeriodX on DashboardPeriod {
         return DateTime(now.year);
     }
   }
+
+  DateTime startOf(DateTime now) =>
+      startOfOrNull(now) ?? DateTime(now.year, now.month, now.day);
 }
 
 /// Estado de los filtros rapidos del Dashboard. Es independiente de
@@ -157,10 +169,11 @@ class DashboardEquipmentItem {
 /// secciones con una sola consulta y sin depender de los endpoints de Reportes.
 class DashboardSnapshot {
   const DashboardSnapshot({
-    required this.desde,
-    required this.hasta,
+    this.desde,
+    this.hasta,
     required this.period,
-    required this.departamentoNombre,
+    this.idDepartamento,
+    this.departamentoNombre,
     required this.kpis,
     required this.tendencia,
     required this.porDepartamento,
@@ -169,9 +182,11 @@ class DashboardSnapshot {
     required this.alertas,
   });
 
-  final DateTime desde;
-  final DateTime hasta;
+  /// Null en el modo En vivo: las metricas no se limitan por fecha.
+  final DateTime? desde;
+  final DateTime? hasta;
   final DashboardPeriod period;
+  final int? idDepartamento;
   final String? departamentoNombre;
   final DashboardKpis kpis;
   final List<DashboardTrendPoint> tendencia;
@@ -182,22 +197,27 @@ class DashboardSnapshot {
 
   factory DashboardSnapshot.fromTickets(
     List<Ticket> tickets, {
-    required DateTime desde,
-    required DateTime hasta,
+    DateTime? desde,
+    DateTime? hasta,
     required DashboardPeriod period,
+    int? idDepartamento,
     String? departamentoNombre,
   }) {
-    final enRango = tickets.where((ticket) {
-      final fecha = _fecha(ticket.fechaCreacion);
-      return !fecha.isBefore(desde) && !fecha.isAfter(hasta);
-    }).toList();
-    final scoped = departamentoNombre == null
+    final sinRango = desde == null || hasta == null || period.esEnVivo;
+    final enRango = sinRango
+        ? tickets
+        : tickets.where((ticket) {
+            final fecha = _fecha(ticket.fechaCreacion);
+            return !fecha.isBefore(desde) && !fecha.isAfter(hasta);
+          }).toList();
+    final scoped = (idDepartamento == null && departamentoNombre == null)
         ? enRango
-        : enRango
-              .where(
-                (ticket) => ticket.nombreDepartamento == departamentoNombre,
-              )
-              .toList();
+        : enRango.where((ticket) {
+            if (idDepartamento != null) {
+              return ticket.idDepartamento == idDepartamento;
+            }
+            return ticket.nombreDepartamento == departamentoNombre;
+          }).toList();
 
     final activos = scoped.where(_esActivo).toList();
     final resueltos = scoped.where(_esResuelto).toList();
@@ -222,6 +242,7 @@ class DashboardSnapshot {
       desde: desde,
       hasta: hasta,
       period: period,
+      idDepartamento: idDepartamento,
       departamentoNombre: departamentoNombre,
       kpis: DashboardKpis(
         pendientes: activos.length,
@@ -289,13 +310,21 @@ class DashboardSnapshot {
   static List<DashboardTrendPoint> _buildTrend(
     List<Ticket> tickets,
     DashboardPeriod period,
-    DateTime desde,
-    DateTime hasta,
+    DateTime? desde,
+    DateTime? hasta,
   ) {
     final keys = <DateTime>[];
     final labels = <String>[];
 
-    if (period == DashboardPeriod.hoy) {
+    if (period.esEnVivo || desde == null || hasta == null) {
+      // Vista general: ultimos 12 meses, sin cortar las metricas por fecha.
+      final referencia = hasta ?? DateTime.now();
+      for (var i = 11; i >= 0; i--) {
+        final mes = DateTime(referencia.year, referencia.month - i);
+        keys.add(mes);
+        labels.add(_meses[mes.month - 1]);
+      }
+    } else if (period == DashboardPeriod.hoy) {
       for (var hora = 0; hora < 24; hora++) {
         keys.add(DateTime(hasta.year, hasta.month, hasta.day, hora));
         labels.add('${hora.toString().padLeft(2, '0')}:00');
@@ -320,7 +349,9 @@ class DashboardSnapshot {
 
     int? bucketOf(DateTime fecha) {
       DateTime key;
-      if (period == DashboardPeriod.hoy) {
+      if (period.esEnVivo || desde == null || hasta == null) {
+        key = DateTime(fecha.year, fecha.month);
+      } else if (period == DashboardPeriod.hoy) {
         key = DateTime(fecha.year, fecha.month, fecha.day, fecha.hour);
       } else if (period == DashboardPeriod.esteAnio) {
         key = DateTime(fecha.year, fecha.month);

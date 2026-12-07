@@ -41,4 +41,19 @@ class EmpleadosRepositoryImpl implements EmpleadosRepository {
 
   @override
   Future<void> deactivate(int id) => _remote.deactivate(id);
+
+  @override
+  Future<List<int>> exportList({
+    required EmpleadoExportFormat formato,
+    String? search,
+    bool? soloIt,
+    bool? activo,
+  }) {
+    return _remote.exportList(
+      formato: formato,
+      search: search,
+      soloIt: soloIt,
+      activo: activo,
+    );
+  }
 }

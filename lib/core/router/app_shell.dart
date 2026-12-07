@@ -1,13 +1,18 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../config/app_config.dart';
+import '../network/api_exception.dart';
 import '../providers/core_providers.dart';
 import '../router/navigation_items.dart';
 import '../sockets/socket_service.dart';
+import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/notifications/presentation/providers/notifications_provider.dart';
@@ -26,12 +31,43 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   StreamSubscription<TicketSocketEvent>? _subscription;
-  final GlobalKey<ScaffoldState> _adminScaffoldKey = GlobalKey<ScaffoldState>();
+  StreamSubscription<String>? _notificationTapSubscription;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _connectSocket());
+    _notificationTapSubscription = ref
+        .read(notificationServiceProvider)
+        .onNotificationTap
+        .listen(_onNotificationTap);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _connectSocket();
+      unawaited(_registerPushToken());
+    });
+  }
+
+  Future<void> _registerPushToken() async {
+    try {
+      final push = ref.read(pushNotificationServiceProvider);
+      if (!push.isConfigured) return;
+
+      final token = await push.token();
+      if (token == null || token.isEmpty) return;
+
+      await ref
+          .read(apiClientProvider)
+          .post(
+            '/push/token',
+            data: {
+              'token': token,
+              'plataforma': defaultTargetPlatform == TargetPlatform.iOS
+                  ? 'ios'
+                  : 'android',
+            },
+          );
+    } catch (_) {
+      // FCM es opcional: no interrumpe el uso de la app si falla el registro.
+    }
   }
 
   void _connectSocket() {
@@ -48,6 +84,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.invalidate(ticketsProvider);
     ref.invalidate(dashboardTicketsProvider);
 
+    _showTicketAlert(event);
+
     if (event.event == 'notificacion:nueva') {
       ref.read(notificationsProvider.notifier).receive(event.payload);
       if (mounted) showAppSnackBar(context, event.mensaje);
@@ -58,16 +96,62 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     final idTicket = event.payload['id_ticket'];
     if (idTicket is num) {
-      ref.invalidate(ticketDetailProvider(idTicket.toInt()));
+      // Solo se refresca si el detalle esta abierto; si la API ya respondio
+      // 403 (ticket ajeno) no se repite la peticion con cada evento.
+      final detalle = ticketDetailProvider(idTicket.toInt());
+      final actual = ref.exists(detalle) ? ref.read(detalle) : null;
+      final error = actual?.asError?.error;
+      final sinAcceso = error is ApiException && error.isForbidden;
+      if (actual != null && !sinAcceso) {
+        ref.invalidate(detalle);
+      }
     }
 
     if (!mounted) return;
     showAppSnackBar(context, event.mensaje);
   }
 
+  void _showTicketAlert(TicketSocketEvent event) {
+    final idTicket = event.payload['id_ticket'];
+    final folio = event.payload['codigo_ticket'];
+    final key =
+        event.payload['alert_key']?.toString() ??
+        '${event.event}:${idTicket ?? folio ?? ''}';
+    final payload = jsonEncode({'id_ticket': idTicket, 'codigo_ticket': folio});
+
+    unawaited(
+      ref
+          .read(notificationServiceProvider)
+          .showTicketAlert(
+            title: 'Macsa Tickets',
+            body: event.mensaje,
+            key: key,
+            payload: payload,
+          ),
+    );
+  }
+
+  void _onNotificationTap(String payload) {
+    if (!mounted || payload == 'test') return;
+
+    try {
+      final data = jsonDecode(payload) as Map<String, dynamic>;
+      final idTicket = data['id_ticket'];
+      if (idTicket is! num) return;
+      final folio = data['codigo_ticket']?.toString();
+      final query = folio == null || folio.isEmpty
+          ? ''
+          : '?folio=${Uri.encodeComponent(folio)}';
+      context.push('/tickets/${idTicket.toInt()}$query');
+    } catch (_) {
+      // Ignora payloads que no corresponden a un ticket.
+    }
+  }
+
   @override
   void dispose() {
     _subscription?.cancel();
+    _notificationTapSubscription?.cancel();
     ref.read(socketServiceProvider).disconnect();
     super.dispose();
   }
@@ -75,8 +159,6 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider).user;
-    final esAdmin = usesVerticalNavigation(user);
-    final colorScheme = Theme.of(context).colorScheme;
     final ancho = MediaQuery.sizeOf(context).width;
     final destinations = navItemsFor(user);
 
@@ -86,161 +168,258 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
     final indiceSeguro = currentIndex < 0 ? 0 : currentIndex;
 
-    /// Administrador: navegacion vertical. Rail fijo en pantallas amplias y
-    /// cajon lateral deslizable en pantallas estrechas, sin barra inferior.
-    if (esAdmin) {
-      if (ancho >= 900) {
-        final extendido = ancho >= 1150;
-        return Scaffold(
-          body: Row(
-            children: [
-              NavigationRail(
-                backgroundColor: Colors.white,
-                leading: Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Image.asset(
+    /// Web / pantallas anchas: panel lateral vertical limpio, sin recuadros
+    /// dobles alrededor de iconos ni bordes sueltos.
+    if (ancho >= 900) {
+      final extendido = ancho >= 1150;
+      return Scaffold(
+        body: Row(
+          children: [
+            _SidebarNav(
+              destinations: destinations,
+              selectedIndex: indiceSeguro,
+              extended: extendido,
+              onSelected: (index) =>
+                  widget.navigationShell.goBranch(destinations[index].branch),
+            ),
+            const VerticalDivider(width: 1, color: AppTheme.border),
+            Expanded(child: widget.navigationShell),
+          ],
+        ),
+      );
+    }
+
+    /// Android / pantallas estrechas: la misma navegacion en barra inferior.
+    /// Con muchos destinos y poco ancho se ocultan las etiquetas para que el
+    /// texto no se parta ni desborde la barra; al ensanchar, vuelve a mostrarse
+    /// solo la etiqueta del destino activo.
+    final ocultarEtiquetas = ancho < 480;
+    return Scaffold(
+      body: widget.navigationShell,
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: AppTheme.border)),
+        ),
+        child: NavigationBar(
+          selectedIndex: indiceSeguro,
+          onDestinationSelected: (index) =>
+              widget.navigationShell.goBranch(destinations[index].branch),
+          labelBehavior: destinations.length > 5
+              ? (ocultarEtiquetas
+                    ? NavigationDestinationLabelBehavior.alwaysHide
+                    : NavigationDestinationLabelBehavior.onlyShowSelected)
+              : bottomLabelBehavior,
+          destinations: [
+            for (final item in destinations)
+              NavigationDestination(
+                icon: Icon(item.icon),
+                selectedIcon: Icon(item.selected),
+                label: item.label,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarNav extends StatelessWidget {
+  const _SidebarNav({
+    required this.destinations,
+    required this.selectedIndex,
+    required this.extended,
+    required this.onSelected,
+  });
+
+  final List<NavItem> destinations;
+  final int selectedIndex;
+  final bool extended;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: extended ? 224 : 84,
+      color: Colors.white,
+      child: SafeArea(
+        right: false,
+        child: Column(
+          crossAxisAlignment: extended
+              ? CrossAxisAlignment.stretch
+              : CrossAxisAlignment.center,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                extended ? 16 : 12,
+                16,
+                extended ? 16 : 12,
+                14,
+              ),
+              child: Row(
+                mainAxisAlignment: extended
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.center,
+                children: [
+                  Image.asset(
                     'assets/images/imagenTicket.png',
                     width: 32,
                     height: 32,
                     fit: BoxFit.contain,
                   ),
-                ),
-                selectedIndex: indiceSeguro,
-                onDestinationSelected: (index) =>
-                    widget.navigationShell.goBranch(destinations[index].branch),
-                labelType: extendido
-                    ? NavigationRailLabelType.none
-                    : NavigationRailLabelType.all,
-                extended: extendido,
-                minWidth: 88,
-                useIndicator: true,
-                destinations: [
-                  for (final item in destinations)
-                    NavigationRailDestination(
-                      icon: Icon(item.icon),
-                      selectedIcon: Icon(item.selected),
-                      label: Text(item.label),
+                  if (extended) ...[
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Macsa Tickets',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.ink,
+                              height: 1.1,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Soporte TI',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.accentTeal,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                  ],
                 ],
               ),
-              const VerticalDivider(width: 1, color: Color(0xFFE2E8F0)),
-              Expanded(child: widget.navigationShell),
-            ],
-          ),
-        );
-      }
+            ),
+            const Divider(height: 1, color: AppTheme.border),
+            const SizedBox(height: 10),
+            Expanded(
+              child: ListView.separated(
+                padding: EdgeInsets.symmetric(horizontal: extended ? 10 : 8),
+                itemCount: destinations.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 4),
+                itemBuilder: (context, index) {
+                  final item = destinations[index];
+                  final selected = index == selectedIndex;
+                  return _SidebarTile(
+                    item: item,
+                    selected: selected,
+                    extended: extended,
+                    onTap: () => onSelected(index),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
-      return Scaffold(
-        key: _adminScaffoldKey,
-        body: widget.navigationShell,
-        drawerEdgeDragWidth: 56,
-        drawer: Drawer(
-          backgroundColor: Colors.white,
-          child: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                DrawerHeader(
-                  margin: EdgeInsets.zero,
-                  decoration: const BoxDecoration(color: Colors.white),
-                  child: Row(
+class _SidebarTile extends StatelessWidget {
+  const _SidebarTile({
+    required this.item,
+    required this.selected,
+    required this.extended,
+    required this.onTap,
+  });
+
+  final NavItem item;
+  final bool selected;
+  final bool extended;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final activeBg = const Color(0xFFEDF4F8);
+    final fg = selected ? AppTheme.primary : AppTheme.inkMuted;
+
+    return Tooltip(
+      message: extended ? '' : item.label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          hoverColor: AppTheme.surfaceSubtle,
+          splashColor: AppTheme.primary.withValues(alpha: 0.08),
+          highlightColor: Colors.transparent,
+          focusColor: AppTheme.primary.withValues(alpha: 0.06),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            padding: EdgeInsets.symmetric(
+              horizontal: extended ? 14 : 8,
+              vertical: extended ? 11 : 10,
+            ),
+            decoration: BoxDecoration(
+              color: selected ? activeBg : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: extended
+                ? Row(
                     children: [
-                      Image.asset(
-                        'assets/images/imagenTicket.png',
-                        width: 44,
-                        height: 44,
-                        fit: BoxFit.contain,
+                      Icon(
+                        selected ? item.selected : item.icon,
+                        size: 21,
+                        color: fg,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Macsa Tickets',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              user?.nombreCompleto ?? 'Administrador',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: selected ? AppTheme.primary : AppTheme.inkMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        selected ? item.selected : item.icon,
+                        size: 22,
+                        color: fg,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: selected ? AppTheme.primary : AppTheme.inkMuted,
                         ),
                       ),
                     ],
                   ),
-                ),
-                const Divider(height: 1),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    children: [
-                      for (final item in destinations)
-                        ListTile(
-                          leading: Icon(
-                            item.branch == currentBranch
-                                ? item.selected
-                                : item.icon,
-                            color: item.branch == currentBranch
-                                ? colorScheme.primary
-                                : colorScheme.onSurfaceVariant,
-                          ),
-                          title: Text(item.label),
-                          selected: item.branch == currentBranch,
-                          selectedTileColor: colorScheme.primary
-                              .withValues(alpha: 0.08),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          onTap: () {
-                            Navigator.of(context).pop();
-                            widget.navigationShell.goBranch(item.branch);
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
-        floatingActionButton: FloatingActionButton.small(
-          tooltip: 'Abrir menú',
-          onPressed: () => _adminScaffoldKey.currentState?.openDrawer(),
-          child: const Icon(Icons.menu_rounded),
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
-      );
-    }
-
-    /// Tecnico y usuario: navegacion horizontal inferior con sus pestañas.
-    /// Todas las pestañas llevan etiqueta visible; los colores viven en
-    /// AppTheme para mantener un diseño coherente.
-    return Scaffold(
-      body: widget.navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: indiceSeguro,
-        onDestinationSelected: (index) =>
-            widget.navigationShell.goBranch(destinations[index].branch),
-        labelBehavior: bottomLabelBehavior,
-        destinations: [
-          for (final item in destinations)
-            NavigationDestination(
-              icon: Icon(item.icon),
-              selectedIcon: Icon(item.selected),
-              label: item.label,
-            ),
-        ],
       ),
     );
   }

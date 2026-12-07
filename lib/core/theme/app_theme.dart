@@ -9,10 +9,33 @@ class AppTheme {
 
   // Secundarios neutros para acciones y navegacion no principal.
   static const Color secondary = Color(0xFF64748B);
-  static const Color tertiary = primarySoft;
-  static const Color success = primary;
+  static const Color tertiary = accentTeal;
+  static const Color success = accentTeal;
   static const Color seed = primary;
-  static const Color accent = primary;
+  static const Color accent = accentTeal;
+
+  // Acentos institucionales para datos y estados.
+  static const Color accentBlue = Color(0xFF0284C7);
+  static const Color accentTeal = Color(0xFF0E7490);
+  static const Color danger = Color(0xFFB42318);
+
+  // Neutros de apoyo para texto, bordes y fondos secundarios.
+  static const Color ink = Color(0xFF0F172A);
+  static const Color inkMuted = Color(0xFF475569);
+  static const Color border = Color(0xFFE2E8F0);
+  static const Color surfaceSubtle = Color(0xFFF1F5F9);
+
+  // Series para graficos: azul marino, turquesa y grises azulados.
+  // Se evitan tonos saturados para mantener una lectura sobria.
+  static const List<Color> chartPalette = [
+    Color(0xFF0F3D5E),
+    Color(0xFF0E7490),
+    Color(0xFF0284C7),
+    Color(0xFF155E75),
+    Color(0xFF64748B),
+    Color(0xFF0369A1),
+    Color(0xFF7C8FA3),
+  ];
 
   // Fondo general claro y limpio
   static const Color scaffoldBackground = Color(0xFFF8FAFC);
@@ -31,10 +54,11 @@ class AppTheme {
       tertiary: tertiary,
       onTertiary: Colors.white,
       surface: Colors.white,
-      onSurface: const Color(0xFF191C1E),
-      onSurfaceVariant: const Color(0xFF535F6B),
-      outline: const Color(0xFF8C9BA8),
-      outlineVariant: const Color(0xFFE2E8F0),
+      onSurface: ink,
+      onSurfaceVariant: inkMuted,
+      outline: const Color(0xFF94A3B8),
+      outlineVariant: border,
+      error: danger,
     );
 
     return ThemeData(
@@ -44,77 +68,107 @@ class AppTheme {
       appBarTheme: const AppBarTheme(
         centerTitle: false,
         elevation: 0,
-        scrolledUnderElevation: 1,
+        scrolledUnderElevation: 0.5,
         backgroundColor: Colors.white,
-        foregroundColor: Color(0xFF191C1E),
+        foregroundColor: ink,
         surfaceTintColor: Colors.transparent,
+        iconTheme: IconThemeData(color: inkMuted, size: 22),
+        titleTextStyle: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: ink,
+        ),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
         color: Colors.white,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFFE2E8F0)),
+          side: const BorderSide(color: border),
         ),
       ),
       drawerTheme: const DrawerThemeData(backgroundColor: Colors.white),
-      navigationRailTheme: NavigationRailThemeData(
+      navigationRailTheme: const NavigationRailThemeData(
         backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFE8F0F6),
-        selectedIconTheme: const IconThemeData(color: primary, size: 24),
-        unselectedIconTheme: const IconThemeData(color: secondary, size: 24),
-        selectedLabelTextStyle: const TextStyle(
-          fontSize: 11,
+        indicatorColor: Color(0xFFEBF3F7),
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
+        selectedIconTheme: IconThemeData(color: primary, size: 22),
+        unselectedIconTheme: IconThemeData(color: inkMuted, size: 22),
+        selectedLabelTextStyle: TextStyle(
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           color: primary,
         ),
-        unselectedLabelTextStyle: const TextStyle(
-          fontSize: 11,
+        unselectedLabelTextStyle: TextStyle(
+          fontSize: 12,
           fontWeight: FontWeight.w500,
-          color: secondary,
+          color: inkMuted,
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
-        indicatorColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        height: 64,
+        indicatorColor: const Color(0xFFEBF3F7),
+        indicatorShape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
         iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((states) {
           if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: primary, size: 24);
+            return const IconThemeData(color: primary, size: 22);
           }
-          return const IconThemeData(color: secondary, size: 24);
+          return const IconThemeData(color: inkMuted, size: 22);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 11,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? colorScheme.primary : colorScheme.secondary,
+            color: selected ? primary : inkMuted,
           );
         }),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
+        hoverColor: Colors.transparent,
+        hintStyle: const TextStyle(color: inkMuted, fontSize: 13.5),
+        labelStyle: const TextStyle(color: inkMuted, fontSize: 13.5),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         enabledBorder: const OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(12)),
-          borderSide: BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(color: border),
         ),
         focusedBorder: const OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(12)),
           borderSide: BorderSide(color: primary, width: 1.6),
         ),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
+          horizontal: 14,
+          vertical: 12,
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          foregroundColor: inkMuted,
+          hoverColor: primary.withValues(alpha: 0.06),
+          highlightColor: primary.withValues(alpha: 0.08),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(10)),
+          ),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: primary,
           foregroundColor: Colors.white,
-          minimumSize: const Size(0, 48),
+          elevation: 0,
+          minimumSize: const Size(0, 44),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -122,16 +176,22 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: secondary,
-          minimumSize: const Size(0, 48),
-          side: const BorderSide(color: Color(0xFFE2E8F0)),
+          foregroundColor: ink,
+          backgroundColor: Colors.white,
+          minimumSize: const Size(0, 44),
+          side: const BorderSide(color: border),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: secondary),
+        style: TextButton.styleFrom(
+          foregroundColor: primary,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primary,
@@ -140,10 +200,30 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       chipTheme: ChipThemeData(
+        backgroundColor: Colors.white,
+        selectedColor: const Color(0xFFE6F4F7),
+        checkmarkColor: accentTeal,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        pressElevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-        side: BorderSide.none,
+        side: WidgetStateBorderSide.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return BorderSide(color: accentTeal.withValues(alpha: 0.4));
+          }
+          return const BorderSide(color: border);
+        }),
+        labelStyle: WidgetStateTextStyle.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 12.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+            color: selected ? accentTeal : ink,
+          );
+        }),
       ),
-      dividerTheme: const DividerThemeData(color: Color(0xFFE2E8F0), space: 1),
+      dividerTheme: const DividerThemeData(color: border, space: 1),
       snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
       ),

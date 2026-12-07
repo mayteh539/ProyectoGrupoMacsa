@@ -37,3 +37,9 @@ npm-debug.log*
 /android/app/profile
 /android/app/release
 /android/local.properties
+
+# iOS generado por Flutter
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/Flutter/ephemeral/
+ios/Runner/GeneratedPluginRegistrant.*

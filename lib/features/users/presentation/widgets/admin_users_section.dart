@@ -139,7 +139,9 @@ class AdminUsersSection extends ConsumerWidget {
     List<Empleado> empleados,
   ) {
     if (idEmpleado == null || idEmpleado == 0) return roles;
-    final empleado = empleados.where((e) => e.idEmpleado == idEmpleado).firstOrNull;
+    final empleado = empleados
+        .where((e) => e.idEmpleado == idEmpleado)
+        .firstOrNull;
     if (empleado == null) return roles;
     return roles
         .where(
@@ -188,7 +190,8 @@ class AdminUsersSection extends ConsumerWidget {
                         obscureText: obscure,
                         decoration: InputDecoration(
                           labelText: 'Nueva contrasena',
-                          helperText: 'Minimo 8 caracteres. Se guarda hasheada.',
+                          helperText:
+                              'Minimo 8 caracteres. Se guarda hasheada.',
                           suffixIcon: IconButton(
                             tooltip: obscure
                                 ? 'Mostrar contrasena'
@@ -198,11 +201,11 @@ class AdminUsersSection extends ConsumerWidget {
                                   ? Icons.visibility_outlined
                                   : Icons.visibility_off_outlined,
                             ),
-                            onPressed: () =>
-                                setState(() => obscure = !obscure),
+                            onPressed: () => setState(() => obscure = !obscure),
                           ),
                         ),
-                        validator: (value) => (value == null || value.length < 8)
+                        validator: (value) =>
+                            (value == null || value.length < 8)
                             ? 'La contrasena debe tener al menos 8 caracteres'
                             : null,
                       ),
@@ -242,8 +245,7 @@ class AdminUsersSection extends ConsumerWidget {
     );
 
     final nuevaContrasena = password.text;
-    password.dispose();
-    confirmacion.dispose();
+    disposeDialogControllers([password, confirmacion]);
 
     if (guardado != true) return;
 
@@ -320,8 +322,7 @@ class AdminUsersSection extends ConsumerWidget {
                           initialValue: idEmpleado ?? 0,
                           decoration: const InputDecoration(
                             labelText: 'Empleado (trazabilidad)',
-                            helperText:
-                                'El perfil del empleado se usa como origen de la cuenta.',
+                            helperText: 'El perfil del empleado se usa como origen de la cuenta.',
                           ),
                           items: [
                             const DropdownMenuItem<int>(
@@ -370,8 +371,12 @@ class AdminUsersSection extends ConsumerWidget {
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
                               color: empleadoSeleccionado.esPersonalIt
-                                  ? Theme.of(context).colorScheme.primaryContainer
-                                  : Theme.of(context).colorScheme.surfaceContainerHighest,
+                                  ? Theme.of(context)
+                                        .colorScheme
+                                        .primaryContainer
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -523,11 +528,7 @@ class AdminUsersSection extends ConsumerWidget {
     );
 
     if (guardado != true) {
-      nombre.dispose();
-      usuario.dispose();
-      password.dispose();
-      correo.dispose();
-      telefono.dispose();
+      disposeDialogControllers([nombre, usuario, password, correo, telefono]);
       return;
     }
 
@@ -553,11 +554,7 @@ class AdminUsersSection extends ConsumerWidget {
       if (password.text.isNotEmpty) payload['password'] = password.text;
     }
 
-    nombre.dispose();
-    usuario.dispose();
-    password.dispose();
-    correo.dispose();
-    telefono.dispose();
+    disposeDialogControllers([nombre, usuario, password, correo, telefono]);
 
     try {
       if (editing == null) {

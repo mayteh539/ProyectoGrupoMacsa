@@ -113,11 +113,11 @@ class ReportsRemoteDataSource {
       _getTickets(filter);
 
   /// Consulta ligera del centro de mando: solo rango de fechas y departamento.
-  /// No aplica filtros de estado/prioridad porque el Dashboard calcula todas
-  /// sus metricas a partir de este mismo conjunto de tickets.
+  /// En vivo deja `desde/hasta` en null para no enviar filtros de fecha. No
+  /// aplica estado/prioridad porque el Dashboard calcula todo del mismo conjunto.
   Future<List<Ticket>> getTicketsForDashboard({
-    required DateTime desde,
-    required DateTime hasta,
+    DateTime? desde,
+    DateTime? hasta,
     int? idDepartamento,
   }) {
     return _getTickets(
@@ -125,8 +125,8 @@ class ReportsRemoteDataSource {
     );
   }
 
-  /// El endpoint `/tickets` ya acepta estado, prioridad, tecnico y fechas;
-  /// el departamento se aplica aqui porque aun no es un parametro de la API.
+  /// El endpoint `/tickets` acepta estado, prioridad, tecnico, fechas y
+  /// departamento. El filtro por id se repite en cliente como red de seguridad.
   Future<List<Ticket>> _getTickets(ReportFilter filter) async {
     final filtrosServidor = filter.toQueryParameters();
     final tickets = <Ticket>[];
@@ -161,4 +161,21 @@ class ReportsRemoteDataSource {
 
   /// Informe general en CSV generado por la API (solo ADMIN_IT).
   Future<List<int>> exportCsv() => _client.getBytes('/reportes/exportar-csv');
+
+  /// Registra en Auditoria una descarga generada en el cliente.
+  Future<void> registerExport({
+    required String formato,
+    required int total,
+    String? filtros,
+  }) async {
+    await _client.post(
+      '/reportes/exportacion',
+      data: {
+        'formato': formato,
+        'total': total,
+        if (filtros != null && filtros.trim().isNotEmpty)
+          'filtros': filtros.trim(),
+      },
+    );
+  }
 }

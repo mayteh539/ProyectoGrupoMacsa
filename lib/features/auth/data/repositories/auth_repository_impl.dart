@@ -1,4 +1,5 @@
 import '../../../../core/storage/token_storage.dart';
+import '../../domain/entities/acceso_reciente.dart';
 import '../../domain/entities/usuario.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_datasource.dart';
@@ -28,6 +29,10 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Usuario> me() => _remote.me();
+
+  @override
+  Future<List<AccesoReciente>> loginHistory({int limit = 10}) =>
+      _remote.loginHistory(limit: limit);
 
   @override
   Future<Usuario> updateProfile(String nombreCompleto) =>

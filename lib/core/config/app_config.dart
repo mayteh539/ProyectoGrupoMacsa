@@ -20,7 +20,7 @@ class AppConfig {
   ///
   /// Si la IP del servidor cambia (DHCP), recompile el APK indicando la nueva
   /// URL con `--dart-define=API_URL=http://<IP>:3000`.
-  static const String androidFallbackUrl = 'http://192.168.1.185:3000';
+  static const String androidFallbackUrl = 'http://192.168.1.171:3000';
 
   static const String _override = String.fromEnvironment('API_URL');
 

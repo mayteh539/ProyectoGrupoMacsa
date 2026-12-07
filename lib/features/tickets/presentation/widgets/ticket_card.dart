@@ -21,161 +21,243 @@ class TicketCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compacto = constraints.maxWidth < 600;
+
+        final detalles = <Widget>[
+          _DetalleFila(
+            icon: Icons.terminal,
+            etiqueta: 'Terminal',
+            valor: ticket.nombreEquipo,
+          ),
+          _DetalleFila(
+            icon: Icons.category_outlined,
+            etiqueta: 'Categoría/Canal',
+            valor: ticket.nombreCategoria,
+          ),
+          _DetalleFila(
+            icon: Icons.build_outlined,
+            etiqueta: 'Asignado a',
+            valor: ticket.tecnico ?? 'Sin asignar',
+          ),
+          if (showSolicitante)
+            _DetalleFila(
+              icon: Icons.person_outline_rounded,
+              etiqueta: 'Solicitante',
+              valor: ticket.solicitante,
+            ),
+        ];
+
+        final encuestaBadge = ticket.pendienteEncuesta
+            ? Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF9A825).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Text(
+                  'Encuesta pendiente',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF8D6E00),
+                  ),
+                ),
+              )
+            : null;
+
+        final fecha = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.schedule_rounded,
+              size: 14,
+              color: colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                formatFecha(ticket.fechaCreacion),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        );
+
+        final accesoDetalle = IgnorePointer(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              ticket.folio,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: colorScheme.primary,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            PriorityBadge(ticket.prioridad),
-                            if (ticket.totalAdjuntos > 0) ...[
-                              const SizedBox(width: 8),
-                              Icon(
-                                Icons.attach_file_rounded,
-                                size: 14,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                              Text(
-                                '${ticket.totalAdjuntos}',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          ticket.asunto,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  StatusBadge(ticket.estado),
-                ],
+              Text(
+                'Ver detalle',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colorScheme.primary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 14,
-                runSpacing: 6,
-                children: [
-                  _Meta(
-                    icon: Icons.devices_other_rounded,
-                    text: ticket.nombreEquipo,
-                  ),
-                  _Meta(
-                    icon: Icons.category_outlined,
-                    text: ticket.nombreCategoria,
-                  ),
-                  if (showSolicitante)
-                    _Meta(
-                      icon: Icons.person_outline_rounded,
-                      text: ticket.solicitante,
-                    ),
-                  if (ticket.tecnico != null)
-                    _Meta(icon: Icons.build_outlined, text: ticket.tecnico!),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Icon(
-                    Icons.schedule_rounded,
-                    size: 14,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    formatFecha(ticket.fechaCreacion),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const Spacer(),
-                  if (ticket.pendienteEncuesta)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF9A825).withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: const Text(
-                        'Encuesta pendiente',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF8D6E00),
-                        ),
-                      ),
-                    )
-                  else
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                ],
+              const SizedBox(width: 2),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 16,
+                color: colorScheme.primary,
               ),
             ],
           ),
-        ),
-      ),
+        );
+
+        return Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.all(compacto ? 16 : 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          ticket.folio,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ),
+                      if (ticket.totalAdjuntos > 0) ...[
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.attach_file_rounded,
+                          size: 14,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${ticket.totalAdjuntos}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      PriorityBadge(ticket.prioridad),
+                      StatusBadge(ticket.estado, compact: compacto),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    ticket.asunto,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (encuestaBadge != null) ...[
+                    const SizedBox(height: 10),
+                    encuestaBadge,
+                  ],
+                  SizedBox(height: compacto ? 16 : 18),
+                  if (compacto)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < detalles.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 10),
+                          detalles[i],
+                        ],
+                      ],
+                    )
+                  else
+                    Wrap(
+                      spacing: 20,
+                      runSpacing: 12,
+                      children: [
+                        for (final detalle in detalles)
+                          SizedBox(width: 240, child: detalle),
+                      ],
+                    ),
+                  const SizedBox(height: 16),
+                  Divider(height: 1, color: colorScheme.outlineVariant),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Flexible(child: fecha),
+                      const SizedBox(width: 12),
+                      accesoDetalle,
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-class _Meta extends StatelessWidget {
-  const _Meta({required this.icon, required this.text});
+/// Fila de datos de la tarjeta: etiqueta sobria y valor legible.
+class _DetalleFila extends StatelessWidget {
+  const _DetalleFila({
+    required this.icon,
+    required this.etiqueta,
+    required this.valor,
+  });
 
   final IconData icon;
-  final String text;
+  final String etiqueta;
+  final String valor;
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.onSurfaceVariant;
+    final colorScheme = Theme.of(context).colorScheme;
     return Row(
-      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 14, color: color),
-        const SizedBox(width: 4),
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width < 400 ? 130 : 180,
-          ),
-          child: Text(
-            text,
-            maxLines: 1,
+        Icon(icon, size: 14, color: colorScheme.primary),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: '$etiqueta: ',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                TextSpan(
+                  text: valor,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: color),
           ),
         ),
       ],

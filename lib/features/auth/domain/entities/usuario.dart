@@ -44,9 +44,13 @@ class Usuario {
   bool get isAdmin => rol == AppRoles.admin;
   bool get isTecnico => rol == AppRoles.tecnico;
   bool get isSolicitante => rol == AppRoles.solicitante;
+  bool get isAuditor => rol == AppRoles.auditor;
 
-  /// Dashboard y reportes son exclusivos del administrador.
-  bool get puedeVerReportes => isAdmin;
+  /// El auditor puede consultar y exportar, pero nunca modificar registros.
+  bool get isSoloLectura => isAuditor;
+
+  /// Dashboard y reportes: administrador y auditor (consulta).
+  bool get puedeVerReportes => isAdmin || isAuditor;
 
   /// El inventario de equipos se muestra a tecnico y administrador.
   bool get puedeVerEquipos => isAdmin || isTecnico;
@@ -59,8 +63,11 @@ class Usuario {
   bool get puedeGestionarUsuarios => isAdmin;
   bool get puedeGestionarEmpleados => isAdmin;
 
-  /// La auditoria global es exclusiva del administrador.
-  bool get puedeVerAuditoria => isAdmin;
+  /// Exportar reportes: administrador y auditor.
+  bool get puedeExportarReportes => isAdmin || isAuditor;
+
+  /// La auditoria global es de consulta para administrador y auditor.
+  bool get puedeVerAuditoria => isAdmin || isAuditor;
 
   /// True solo cuando el backend confirmo que la cuenta viene de un empleado
   /// marcado como Equipo de IT. `null` significa "dato no disponible".

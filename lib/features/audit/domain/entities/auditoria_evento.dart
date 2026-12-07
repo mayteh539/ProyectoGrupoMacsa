@@ -30,7 +30,26 @@ class AuditoriaEvento {
 
   bool get esEliminacion => accion == 'ELIMINAR';
 
-  String get actor => nombreActor?.trim().isNotEmpty == true ? nombreActor! : 'Sin actor';
+  bool get esExportacion =>
+      esExportacionEmpleados ||
+      accion == 'EXPORTAR_REPORTES_PDF' ||
+      accion == 'EXPORTAR_REPORTES_XLSX';
+
+  bool get esExportacionEmpleados =>
+      accion == 'EXPORTAR_EMPLEADOS_PDF' || accion == 'EXPORTAR_EMPLEADOS_XLSX';
+
+  bool get esExportacionReportes =>
+      accion == 'EXPORTAR_REPORTES_PDF' || accion == 'EXPORTAR_REPORTES_XLSX';
+
+  /// Las exportaciones son de un listado, no de un registro concreto.
+  String get referencia {
+    if (esExportacionEmpleados) return 'Listado de empleados';
+    if (esExportacionReportes) return 'Informe de tickets';
+    return 'Registro #$registroId';
+  }
+
+  String get actor =>
+      nombreActor?.trim().isNotEmpty == true ? nombreActor! : 'Sin actor';
 
   String get rolMostrado {
     final label = rolActorLabel.trim();
@@ -43,6 +62,7 @@ class AuditoriaEvento {
       AppRoles.admin => 'Administrador',
       AppRoles.tecnico => 'Técnico',
       AppRoles.solicitante => 'Usuario',
+      AppRoles.auditor => 'Auditor',
       _ => rol ?? 'Sin rol',
     };
   }
@@ -62,6 +82,10 @@ class AuditoriaEvento {
       'CERRAR_SESION' => 'Cierre de sesión',
       'CAMBIAR_CONTRASENA' => 'Cambio de contraseña',
       'ACTUALIZAR_PERFIL' => 'Actualización de perfil',
+      'EXPORTAR_EMPLEADOS_PDF' => 'Exportación PDF',
+      'EXPORTAR_EMPLEADOS_XLSX' => 'Exportación Excel',
+      'EXPORTAR_REPORTES_PDF' => 'Informe PDF',
+      'EXPORTAR_REPORTES_XLSX' => 'Informe Excel',
       _ => accion,
     };
   }
@@ -93,10 +117,21 @@ class AuditoriaEvento {
     'nombre_archivo': 'Archivo',
     'nivel_satisfaccion': 'Satisfacción',
     'detalle': 'Detalle',
+    'formato': 'Formato',
+    'registros_descargados': 'Registros descargados',
+    'busqueda': 'Búsqueda',
+    'tipo': 'Tipo',
+    'total': 'Total',
   };
 
   /// Convierte el snapshot JSON en pares etiqueta/valor legibles para la tabla.
-  List<MapEntry<String, String>> get datosPrincipales {
+  List<MapEntry<String, String>> get datosPrincipales => _datos(limite: 8);
+
+  /// Version extendida para el inspector de registro, que puede mostrar mas
+  /// campos del snapshot sin perder la prioridad de los datos de negocio.
+  List<MapEntry<String, String>> get datosCompletos => _datos(limite: 24);
+
+  List<MapEntry<String, String>> _datos({required int limite}) {
     final texto = resumenDatos.trim();
     if (texto.isEmpty) return const [];
     Object? decoded;
@@ -120,14 +155,16 @@ class AuditoriaEvento {
     final resultado = <MapEntry<String, String>>[];
     for (final par in pares) {
       final clave = _claveDe(par.key);
-      if (clave == 'password_hash' || clave == 'password' || clave == 'contrasena') {
+      if (clave == 'password_hash' ||
+          clave == 'password' ||
+          clave == 'contrasena') {
         continue;
       }
       final etiqueta = _etiquetas[clave] ?? _legible(clave);
       if (vistos.contains(etiqueta)) continue;
       vistos.add(etiqueta);
       resultado.add(MapEntry(etiqueta, par.value));
-      if (resultado.length == 6) break;
+      if (resultado.length == limite) break;
     }
     return List.unmodifiable(resultado);
   }
@@ -149,14 +186,20 @@ class AuditoriaEvento {
       valor.forEach((key, value) {
         final nombre = key.toString();
         if (value is Map || value is List) {
-          _flatten(value, prefijo.isEmpty ? nombre : '$prefijo.$nombre', salida);
+          _flatten(
+            value,
+            prefijo.isEmpty ? nombre : '$prefijo.$nombre',
+            salida,
+          );
         } else if (value != null) {
           final texto = value.toString().trim();
           if (texto.isNotEmpty) {
-            salida.add(MapEntry(
-              prefijo.isEmpty ? nombre : '$prefijo.$nombre',
-              texto.length > 80 ? '${texto.substring(0, 80)}…' : texto,
-            ));
+            salida.add(
+              MapEntry(
+                prefijo.isEmpty ? nombre : '$prefijo.$nombre',
+                texto.length > 80 ? '${texto.substring(0, 80)}…' : texto,
+              ),
+            );
           }
         }
       });

@@ -62,6 +62,7 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
         loading: () => const AppLoadingView(message: 'Cargando ticket...'),
         error: (error, _) => AppErrorView(
           message: error.toString(),
+          onBack: () => Navigator.of(context).pop(),
           onRetry: () => ref.invalidate(ticketDetailProvider(widget.idTicket)),
         ),
         data: (data) {

@@ -23,6 +23,7 @@ class DashboardPage extends ConsumerStatefulWidget {
 
 class _DashboardPageState extends ConsumerState<DashboardPage> {
   Timer? _autoRefresh;
+  DateTime _ultimaActualizacion = DateTime.now();
 
   @override
   void initState() {
@@ -30,7 +31,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     // Además de los eventos Socket.io, el centro de mando se actualiza solo
     // para reflejar cambios que no generan notificacion.
     _autoRefresh = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) ref.invalidate(dashboardTicketsProvider);
+      if (mounted) _refresh(silent: true);
     });
   }
 
@@ -40,12 +41,23 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     super.dispose();
   }
 
-  Future<void> _refresh() async {
+  Future<void> _refresh({bool silent = false}) async {
     ref.invalidate(dashboardTicketsProvider);
     try {
       await ref.read(dashboardTicketsProvider.future);
+      if (mounted && !silent) {
+        setState(() => _ultimaActualizacion = DateTime.now());
+      }
     } catch (_) {
       // AppErrorView ya muestra el detalle del error.
+    }
+  }
+
+  /// Los filtros ya estan dentro de `dashboardTicketsProvider`, así que al
+  /// cambiarlos Riverpod vuelve a consultar la API automáticamente.
+  void _onFiltroCambiado() {
+    if (mounted) {
+      setState(() => _ultimaActualizacion = DateTime.now());
     }
   }
 
@@ -55,6 +67,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final filter = ref.watch(dashboardFilterProvider);
     final departamentos =
         ref.watch(departamentosProvider).value ?? const <Departamento>[];
+
+    final compacto = MediaQuery.sizeOf(context).width < 600;
 
     return Scaffold(
       appBar: AppBar(
@@ -67,14 +81,19 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             fit: BoxFit.contain,
           ),
         ),
-        title: const Text('Centro de mando'),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: const Text('Centro de mando'),
+        ),
         actions: [
-          IconButton(
+          AppHeaderActionButton(
             tooltip: 'Actualizar ahora',
+            compact: compacto,
             onPressed: _refresh,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: Icon(Icons.refresh_rounded, size: compacto ? 20 : 21),
           ),
-          const NotificationsBell(),
+          NotificationsBell(compact: compacto),
         ],
       ),
       body: RefreshIndicator(
@@ -82,7 +101,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
-            _FilterBar(filter: filter, departamentos: departamentos),
+            _FilterBar(
+              filter: filter,
+              departamentos: departamentos,
+              ultimaActualizacion: _ultimaActualizacion,
+              onRefresh: _refresh,
+              onFilterChanged: _onFiltroCambiado,
+            ),
             const SizedBox(height: 16),
             snapshotAsync.when(
               loading: () => const AppLoadingView(
@@ -107,7 +132,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       final wide = constraints.maxWidth >= 900;
                       final tendencia = _Panel(
                         title: 'Tendencia de tickets',
-                        subtitle: 'Creados vs. resueltos en el período',
+                        subtitle: filter.period.esEnVivo
+                            ? 'Últimos 12 meses'
+                            : 'Creados vs. resueltos en el período',
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -119,7 +146,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                                   label: 'Creados',
                                 ),
                                 ChartLegendDot(
-                                  color: AppTheme.tertiary,
+                                  color: AppTheme.accentTeal,
                                   label: 'Resueltos',
                                 ),
                               ],
@@ -244,10 +271,19 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
 }
 
 class _FilterBar extends ConsumerWidget {
-  const _FilterBar({required this.filter, required this.departamentos});
+  const _FilterBar({
+    required this.filter,
+    required this.departamentos,
+    required this.ultimaActualizacion,
+    required this.onRefresh,
+    required this.onFilterChanged,
+  });
 
   final DashboardFilterState filter;
   final List<Departamento> departamentos;
+  final DateTime ultimaActualizacion;
+  final Future<void> Function({bool silent}) onRefresh;
+  final VoidCallback onFilterChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -255,7 +291,7 @@ class _FilterBar extends ConsumerWidget {
     final notifier = ref.read(dashboardFilterProvider.notifier);
 
     final opciones = <_DepartmentOption>[
-      for (final departamento in departamentos)
+      for (final departamento in departamentos.where((item) => item.activo))
         _DepartmentOption(
           nombre: departamento.nombreDepartamento,
           id: departamento.idDepartamento,
@@ -270,9 +306,23 @@ class _FilterBar extends ConsumerWidget {
         ),
       );
     }
+    final valoresArea = <String?>[
+      null,
+      ...opciones.map((option) => option.nombre),
+    ];
+
+    void seleccionarPeriodo(DashboardPeriod period) {
+      // Tocar el periodo activo (En vivo incluido) fuerza una recarga.
+      if (filter.period == period) {
+        onRefresh();
+        return;
+      }
+      notifier.setPeriod(period);
+      onFilterChanged();
+    }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
@@ -280,79 +330,167 @@ class _FilterBar extends ConsumerWidget {
       ),
       child: Wrap(
         spacing: 12,
-        runSpacing: 8,
+        runSpacing: 10,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: const BoxDecoration(
-                  color: AppTheme.tertiary,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              const Text(
-                'En vivo',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-          const Text(
-            'Período',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-          Wrap(
-            spacing: 4,
-            children: [
-              for (final period in DashboardPeriod.values)
-                ChoiceChip(
-                  label: Text(period.label),
-                  selected: filter.period == period,
-                  visualDensity: VisualDensity.compact,
-                  showCheckmark: false,
-                  onSelected: (_) => notifier.setPeriod(period),
-                ),
-            ],
-          ),
-          const Text(
-            'Departamento',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-          SizedBox(
-            width: 210,
-            child: DropdownButton<String?>(
-              value: filter.departamentoNombre,
-              isExpanded: true,
-              underline: const SizedBox.shrink(),
-              hint: const Text('Todos'),
-              items: [
-                const DropdownMenuItem<String?>(
-                  value: null,
-                  child: Text('Todos'),
-                ),
-                for (final option in opciones)
-                  DropdownMenuItem<String?>(
-                    value: option.nombre,
-                    child: Text(option.nombre, overflow: TextOverflow.ellipsis),
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceSubtle,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: colorScheme.outlineVariant),
+            ),
+            child: Wrap(
+              spacing: 2,
+              runSpacing: 2,
+              children: [
+                for (final period in DashboardPeriod.values)
+                  _PeriodPill(
+                    label: period.label,
+                    selected: filter.period == period,
+                    onTap: () => seleccionarPeriodo(period),
                   ),
               ],
-              onChanged: (nombre) {
-                if (nombre == null) {
-                  notifier.setDepartamento();
-                  return;
-                }
-                final opcion = opciones.firstWhere(
-                  (option) => option.nombre == nombre,
-                );
-                notifier.setDepartamento(id: opcion.id, nombre: opcion.nombre);
-              },
+            ),
+          ),
+          SizedBox(
+            width: 190,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: colorScheme.outlineVariant),
+              ),
+              child: DropdownButton<String?>(
+                value: filter.departamentoNombre,
+                isExpanded: true,
+                isDense: true,
+                underline: const SizedBox.shrink(),
+                icon: const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: AppTheme.secondary,
+                ),
+                iconSize: 18,
+                selectedItemBuilder: (context) => [
+                  for (final nombre in valoresArea)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Área: ${nombre ?? 'Todos'}',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.inkMuted,
+                        ),
+                      ),
+                    ),
+                ],
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('Todos'),
+                  ),
+                  for (final option in opciones)
+                    DropdownMenuItem<String?>(
+                      value: option.nombre,
+                      child: Text(
+                        option.nombre,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (nombre) {
+                  if (nombre == null) {
+                    notifier.setDepartamento();
+                  } else {
+                    final opcion = opciones.firstWhere(
+                      (option) => option.nombre == nombre,
+                    );
+                    notifier.setDepartamento(
+                      id: opcion.id,
+                      nombre: opcion.nombre,
+                    );
+                  }
+                  onFilterChanged();
+                },
+              ),
+            ),
+          ),
+          Tooltip(
+            message: 'Actualizar indicadores ahora',
+            child: InkWell(
+              onTap: () => onRefresh(),
+              borderRadius: BorderRadius.circular(999),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.refresh_rounded,
+                      size: 15,
+                      color: colorScheme.primary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      formatHora(ultimaActualizacion.toIso8601String()),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PeriodPill extends StatelessWidget {
+  const _PeriodPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? AppTheme.primary : Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected ? AppTheme.primary : AppTheme.border,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              color: selected ? Colors.white : AppTheme.inkMuted,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -371,7 +509,7 @@ class _AlertsBanner extends StatelessWidget {
   final List<DashboardAlert> alerts;
   final int total;
 
-  static const _alertColor = Color(0xFFC62828);
+  static const _alertColor = AppTheme.danger;
 
   @override
   Widget build(BuildContext context) {
@@ -476,7 +614,7 @@ class _KpiGrid extends StatelessWidget {
         value: '${kpis.criticosActivos}',
         caption: 'Requieren atención urgente',
         icon: Icons.priority_high_rounded,
-        color: const Color(0xFFC62828),
+        color: AppTheme.danger,
       ),
     ];
 
@@ -535,7 +673,7 @@ class _KpiCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: AppTheme.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -573,7 +711,7 @@ class _KpiCard extends StatelessWidget {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF191C1E),
+              color: AppTheme.ink,
             ),
           ),
           const SizedBox(height: 2),
@@ -608,7 +746,7 @@ class _Panel extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: AppTheme.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -618,7 +756,7 @@ class _Panel extends StatelessWidget {
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF191C1E),
+              color: AppTheme.ink,
             ),
           ),
           const SizedBox(height: 2),

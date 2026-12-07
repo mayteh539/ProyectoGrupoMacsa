@@ -1,4 +1,50 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
+
+/// Boton de accion compacto y uniforme para barras superiores (refrescar,
+/// notificaciones, etc.) con acabado limpio corporativo.
+class AppHeaderActionButton extends StatelessWidget {
+  const AppHeaderActionButton({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+    required this.icon,
+    this.compact = false,
+  });
+
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Widget icon;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 38.0 : 40.0;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: icon,
+      style: IconButton.styleFrom(
+        backgroundColor: AppTheme.scaffoldBackground,
+        foregroundColor: AppTheme.ink,
+        disabledBackgroundColor: AppTheme.scaffoldBackground,
+        disabledForegroundColor: AppTheme.inkMuted.withValues(alpha: 0.45),
+        hoverColor: AppTheme.primary.withValues(alpha: 0.07),
+        highlightColor: AppTheme.primary.withValues(alpha: 0.10),
+        side: const BorderSide(color: AppTheme.border),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(10)),
+        ),
+        minimumSize: Size(size, size),
+        maximumSize: Size(size, size),
+        padding: EdgeInsets.zero,
+      ),
+    );
+  }
+}
 
 class AppLoadingView extends StatelessWidget {
   const AppLoadingView({super.key, this.message});
@@ -23,10 +69,18 @@ class AppLoadingView extends StatelessWidget {
 }
 
 class AppErrorView extends StatelessWidget {
-  const AppErrorView({super.key, required this.message, this.onRetry});
+  const AppErrorView({
+    super.key,
+    required this.message,
+    this.onRetry,
+    this.onBack,
+    this.backLabel,
+  });
 
   final String message;
   final VoidCallback? onRetry;
+  final VoidCallback? onBack;
+  final String? backLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -44,12 +98,26 @@ class AppErrorView extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyLarge,
             ),
-            if (onRetry != null) ...[
+            if (onRetry != null || onBack != null) ...[
               const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Reintentar'),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                runSpacing: 10,
+                children: [
+                  if (onBack != null)
+                    OutlinedButton.icon(
+                      onPressed: onBack,
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      label: Text(backLabel ?? 'Volver'),
+                    ),
+                  if (onRetry != null)
+                    FilledButton.icon(
+                      onPressed: onRetry,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Reintentar'),
+                    ),
+                ],
               ),
             ],
           ],
@@ -122,30 +190,81 @@ class SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final titulo = Text(
+      title,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.titleMedium
+          ?.copyWith(fontWeight: FontWeight.w700, color: AppTheme.ink),
+    );
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                if (icon != null) ...[
-                  Icon(
-                    icon,
-                    size: 20,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                ?trailing,
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final icono = icon == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Icon(
+                          icon,
+                          size: 20,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      );
+
+                if (trailing == null) {
+                  return Row(
+                    children: [
+                      icono,
+                      Expanded(child: titulo),
+                    ],
+                  );
+                }
+
+                // En pantallas muy estrechas el control de accion pasa a una
+                // segunda linea para que ni el titulo ni el boton se corten.
+                if (constraints.maxWidth < 260) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          icono,
+                          Expanded(child: titulo),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Align(alignment: Alignment.centerRight, child: trailing),
+                    ],
+                  );
+                }
+
+                // En el resto de anchos el trailing nunca ocupa mas de la
+                // mitad; si el texto crece por escala de fuente se reduce
+                // proporcionalmente en lugar de desbordar el borde derecho.
+                return Row(
+                  children: [
+                    icono,
+                    Expanded(child: titulo),
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * 0.5,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: trailing,
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 14),
             child,
@@ -205,12 +324,26 @@ class InfoRow extends StatelessWidget {
 
 /// Ancho seguro para formularios dentro de un [AlertDialog].
 /// Evita los desbordamientos en pantallas de telefono estrechas.
-double responsiveDialogWidth(
-  BuildContext context, {
-  double maxWidth = 520,
-}) {
+double responsiveDialogWidth(BuildContext context, {double maxWidth = 520}) {
   final disponible = MediaQuery.sizeOf(context).width - 48;
   return disponible.clamp(260.0, maxWidth).toDouble();
+}
+
+/// Libera los controladores de un dialogo despues de que la ruta termino su
+/// animacion de salida. Descartarlos justo al cerrar provoca
+/// "TextEditingController was used after being disposed" porque los campos
+/// siguen reconstruyendose durante la transicion de cierre.
+void disposeDialogControllers(Iterable<TextEditingController> controllers) {
+  final pendientes = controllers.toList(growable: false);
+  if (pendientes.isEmpty) return;
+
+  unawaited(
+    Future<void>.delayed(const Duration(milliseconds: 500), () {
+      for (final controller in pendientes) {
+        controller.dispose();
+      }
+    }),
+  );
 }
 
 void showAppSnackBar(

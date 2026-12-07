@@ -1,5 +1,20 @@
 import '../../../../core/constants/roles.dart';
 
+/// Formatos disponibles en el selector de exportación del maestro.
+enum EmpleadoExportFormat { pdf, xlsx }
+
+extension EmpleadoExportFormatX on EmpleadoExportFormat {
+  String get extension => this == EmpleadoExportFormat.pdf ? 'pdf' : 'xlsx';
+
+  String get mimeType => this == EmpleadoExportFormat.pdf
+      ? 'application/pdf'
+      : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+  String get label => this == EmpleadoExportFormat.pdf
+      ? 'Exportar en PDF'
+      : 'Exportar en Excel (.xlsx)';
+}
+
 /// Persona del maestro de empleados.
 ///
 /// Los tres campos solicitados son `nombre`, `puesto` y `areaCentroCosto`.
@@ -46,5 +61,7 @@ bool rolPermitidoParaEmpleado({
   required bool esPersonalIt,
   required String rol,
 }) {
-  return esPersonalIt || rol == AppRoles.solicitante;
+  return esPersonalIt ||
+      rol == AppRoles.solicitante ||
+      rol == AppRoles.auditor;
 }

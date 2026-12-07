@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers/core_providers.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../notifications/presentation/widgets/notifications_bell.dart';
@@ -105,9 +106,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       }
     }
 
-    currentController.dispose();
-    newController.dispose();
-    confirmController.dispose();
+    disposeDialogControllers([
+      currentController,
+      newController,
+      confirmController,
+    ]);
   }
 
   Future<void> _editNombre() async {
@@ -171,7 +174,33 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       }
     }
 
-    nameController.dispose();
+    disposeDialogControllers([nameController]);
+  }
+
+  Future<void> _testNotificationSound() async {
+    final service = ref.read(notificationServiceProvider);
+    if (!service.isSupported) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          'Las alertas sonoras solo estan disponibles en movil',
+          error: true,
+        );
+      }
+      return;
+    }
+
+    await service.requestPermissions();
+    final shown = await service.playTestAlert();
+    if (mounted) {
+      showAppSnackBar(
+        context,
+        shown
+            ? 'Alerta de prueba enviada: deberias escuchar el sonido'
+            : 'No se pudo mostrar la alerta de prueba',
+        error: !shown,
+      );
+    }
   }
 
   Future<void> _logout() async {
@@ -314,13 +343,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   value: user.rolLabel,
                   icon: Icons.badge_outlined,
                 ),
-                InfoRow(
-                  label: 'Departamento',
-                  value: user.departamento.trim().isEmpty
-                      ? 'No registrado'
-                      : user.departamento.trim(),
-                  icon: Icons.apartment_rounded,
-                ),
+                if (user.departamento.trim().isNotEmpty)
+                  InfoRow(
+                    label: 'Departamento',
+                    value: user.departamento.trim(),
+                    icon: Icons.apartment_rounded,
+                  ),
                 if (user.areaLabel != null)
                   InfoRow(
                     label: 'Área',
@@ -333,16 +361,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     value: user.puestoLabel!,
                     icon: Icons.work_outline_rounded,
                   ),
-                InfoRow(
-                  label: 'Correo',
-                  value: user.correo ?? 'No registrado',
-                  icon: Icons.mail_outline_rounded,
-                ),
-                InfoRow(
-                  label: 'Teléfono',
-                  value: user.telefono ?? 'No registrado',
-                  icon: Icons.phone_outlined,
-                ),
+                if ((user.correo ?? '').trim().isNotEmpty)
+                  InfoRow(
+                    label: 'Correo',
+                    value: user.correo!.trim(),
+                    icon: Icons.mail_outline_rounded,
+                  ),
+                if ((user.telefono ?? '').trim().isNotEmpty)
+                  InfoRow(
+                    label: 'Teléfono',
+                    value: user.telefono!.trim(),
+                    icon: Icons.phone_outlined,
+                  ),
                 InfoRow(
                   label: 'Estado',
                   value: user.estadoLabel,
@@ -357,6 +387,72 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 16),
+          SectionCard(
+            title: 'Historial de inicios de sesión',
+            icon: Icons.login_rounded,
+            child: ref
+                .watch(loginHistoryProvider)
+                .when(
+                  loading: () => const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  ),
+                  error: (error, _) => Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'No se pudo cargar el historial: $error',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.error,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            ref.invalidate(loginHistoryProvider),
+                        child: const Text('Reintentar'),
+                      ),
+                    ],
+                  ),
+                  data: (accesos) {
+                    if (accesos.isEmpty) {
+                      return Text(
+                        'Aún no hay inicios de sesión registrados.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      );
+                    }
+                    return Column(
+                      children: [
+                        for (final acceso in accesos)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            leading: const Icon(
+                              Icons.check_circle_outline_rounded,
+                              size: 20,
+                            ),
+                            title: Text(formatFecha(acceso.fechaEvento)),
+                            subtitle: Text(
+                              acceso.rolActor == null ||
+                                      acceso.rolActor!.trim().isEmpty
+                                  ? 'Sesión iniciada'
+                                  : 'Sesión iniciada · ${acceso.rolActor}',
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
           ),
           const SizedBox(height: 16),
           SectionCard(
@@ -388,13 +484,49 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     onTap: _saving ? null : _editNombre,
                   ),
                 ],
+                if (user.isAdmin) ...[
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.password_rounded),
+                    title: const Text('Cambiar contrasena'),
+                    subtitle: const Text('Actualiza tu clave de acceso'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: _saving ? null : _changePassword,
+                  ),
+                ] else ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          size: 18,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'La asignacion y cambio de contrasenas solo puede realizarla el Administrador de IT.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const Divider(),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.password_rounded),
-                  title: const Text('Cambiar contrasena'),
-                  subtitle: const Text('Actualiza tu clave de acceso'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: _saving ? null : _changePassword,
+                  leading: const Icon(Icons.volume_up_rounded),
+                  title: const Text('Probar sonido de notificacion'),
+                  subtitle: const Text(
+                    'Muestra una alerta con el sonido de tickets',
+                  ),
+                  trailing: const Icon(Icons.play_arrow_rounded),
+                  onTap: _testNotificationSound,
                 ),
                 const Divider(),
                 ListTile(
@@ -447,7 +579,9 @@ class _PerfilEtiqueta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final color = destacado ? colorScheme.primary : colorScheme.onSurfaceVariant;
+    final color = destacado
+        ? colorScheme.primary
+        : colorScheme.onSurfaceVariant;
     return Container(
       constraints: BoxConstraints(
         maxWidth: MediaQuery.sizeOf(context).width - 80,

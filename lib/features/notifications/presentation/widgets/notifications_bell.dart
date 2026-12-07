@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../providers/notifications_provider.dart';
@@ -16,20 +17,23 @@ class NotificationsBell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final noLeidas = ref.watch(notificationsProvider).value?.noLeidas ?? 0;
 
-    return IconButton(
-      tooltip: 'Notificaciones',
-      onPressed: () => _showSheet(context),
-      icon: Badge(
-        isLabelVisible: noLeidas > 0,
-        label: Text(noLeidas > 99 ? '99+' : '$noLeidas'),
-        child: const Icon(Icons.notifications_none_rounded),
+    return Padding(
+      padding: EdgeInsets.only(right: compact ? 8 : 12, left: 4),
+      child: AppHeaderActionButton(
+        tooltip: 'Notificaciones',
+        compact: compact,
+        onPressed: () => _showSheet(context),
+        icon: Badge(
+          isLabelVisible: noLeidas > 0,
+          backgroundColor: AppTheme.accentTeal,
+          textColor: Colors.white,
+          label: Text(noLeidas > 99 ? '99+' : '$noLeidas'),
+          child: Icon(
+            Icons.notifications_none_rounded,
+            size: compact ? 20 : 21,
+          ),
+        ),
       ),
-      iconSize: compact ? 20 : null,
-      constraints: compact
-          ? const BoxConstraints.tightFor(width: 40, height: 48)
-          : null,
-      padding: compact ? EdgeInsets.zero : null,
-      visualDensity: compact ? VisualDensity.compact : null,
     );
   }
 

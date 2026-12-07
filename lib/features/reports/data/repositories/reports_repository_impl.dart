@@ -46,13 +46,26 @@ class ReportsRepositoryImpl implements ReportsRepository {
   Future<List<int>> exportCsv() => _remote.exportCsv();
 
   @override
+  Future<void> registerExport({
+    required String formato,
+    required int total,
+    String? filtros,
+  }) {
+    return _remote.registerExport(
+      formato: formato,
+      total: total,
+      filtros: filtros,
+    );
+  }
+
+  @override
   Future<List<Ticket>> getTicketsForReport(ReportFilter filter) =>
       _remote.getTicketsForReport(filter);
 
   @override
   Future<List<Ticket>> getTicketsForDashboard({
-    required DateTime desde,
-    required DateTime hasta,
+    DateTime? desde,
+    DateTime? hasta,
     int? idDepartamento,
   }) {
     return _remote.getTicketsForDashboard(

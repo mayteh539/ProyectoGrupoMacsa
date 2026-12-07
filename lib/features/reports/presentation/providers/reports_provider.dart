@@ -40,15 +40,21 @@ class DashboardFilterNotifier extends Notifier<DashboardFilterState> {
   }
 }
 
-/// Unica consulta del centro de mando. Se carga una vez con el rango mas amplio
-/// y se reutiliza para todos los periodos: cambiar de filtro no hace llamadas.
+/// Consulta del centro de mando. Depende de los filtros rapidos, asi que
+/// cambiar de periodo o de departamento vuelve a pedir los tickets a la API
+/// con el rango de fechas ya resuelto. En vivo no envia `desde/hasta`, por lo
+/// que SQL solo aplica `1 = 1` (mas el departamento) y muestra el estado
+/// actual sin recortar por rango historico.
 final dashboardTicketsProvider = FutureProvider<List<Ticket>>((ref) {
+  final filter = ref.watch(dashboardFilterProvider);
   final ahora = DateTime.now();
+  final desde = filter.period.startOfOrNull(ahora);
   return ref
       .watch(reportsRepositoryProvider)
       .getTicketsForDashboard(
-        desde: DateTime(ahora.year - 1, ahora.month, ahora.day),
-        hasta: ahora,
+        desde: desde,
+        hasta: desde == null ? null : ahora,
+        idDepartamento: filter.idDepartamento,
       );
 });
 
@@ -60,11 +66,13 @@ final dashboardSnapshotProvider = Provider<AsyncValue<DashboardSnapshot>>((
   final filter = ref.watch(dashboardFilterProvider);
   return ref.watch(dashboardTicketsProvider).whenData((tickets) {
     final ahora = DateTime.now();
+    final desde = filter.period.startOfOrNull(ahora);
     return DashboardSnapshot.fromTickets(
       tickets,
-      desde: filter.period.startOf(ahora),
-      hasta: ahora,
+      desde: desde,
+      hasta: desde == null ? null : ahora,
       period: filter.period,
+      idDepartamento: filter.idDepartamento,
       departamentoNombre: filter.departamentoNombre,
     );
   });
@@ -125,6 +133,9 @@ class ReportFilterNotifier extends Notifier<ReportFilter> {
   void clearDesde() => state = state.copyWith(clearDesde: true);
 
   void clearHasta() => state = state.copyWith(clearHasta: true);
+
+  void clearFechas() =>
+      state = state.copyWith(clearDesde: true, clearHasta: true);
 
   void setEstado(String? value) => state = value == null
       ? state.copyWith(clearEstado: true)

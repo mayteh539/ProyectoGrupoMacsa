@@ -13,10 +13,15 @@ abstract class ReportsRepository {
   Future<SatisfactionSummary> getSatisfaction();
   Future<List<TrendPoint>> getTrend({int days = 30});
   Future<List<int>> exportCsv();
+  Future<void> registerExport({
+    required String formato,
+    required int total,
+    String? filtros,
+  });
   Future<List<Ticket>> getTicketsForReport(ReportFilter filter);
   Future<List<Ticket>> getTicketsForDashboard({
-    required DateTime desde,
-    required DateTime hasta,
+    DateTime? desde,
+    DateTime? hasta,
     int? idDepartamento,
   });
 }

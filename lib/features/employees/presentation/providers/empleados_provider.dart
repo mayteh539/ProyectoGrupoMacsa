@@ -53,11 +53,13 @@ class EmpleadosNotifier extends AsyncNotifier<List<Empleado>> {
 
   Future<void> refresh() async {
     state = await AsyncValue.guard(_load);
+    ref.invalidate(empleadosTodosProvider);
   }
 
   Future<Empleado> create(Map<String, dynamic> payload) async {
     final empleado = await ref.read(empleadosRepositoryProvider).create(payload);
     state = await AsyncValue.guard(_load);
+    ref.invalidate(empleadosTodosProvider);
     return empleado;
   }
 
@@ -67,6 +69,7 @@ class EmpleadosNotifier extends AsyncNotifier<List<Empleado>> {
         .update(id, payload);
     state = await AsyncValue.guard(_load);
     ref.invalidate(empleadosParaUsuarioProvider);
+    ref.invalidate(empleadosTodosProvider);
     return empleado;
   }
 
@@ -74,6 +77,7 @@ class EmpleadosNotifier extends AsyncNotifier<List<Empleado>> {
     await ref.read(empleadosRepositoryProvider).deactivate(id);
     state = await AsyncValue.guard(_load);
     ref.invalidate(empleadosParaUsuarioProvider);
+    ref.invalidate(empleadosTodosProvider);
   }
 }
 
@@ -85,4 +89,9 @@ final empleadosParaUsuarioProvider = FutureProvider<List<Empleado>>((ref) {
 /// Catalogo de empleados activos para asignar responsables de equipos.
 final empleadosActivosProvider = FutureProvider<List<Empleado>>((ref) {
   return ref.watch(empleadosRepositoryProvider).list(activo: true, limit: 100);
+});
+
+/// Maestro completo (sin filtros) para las metricas y el subtitulo del encabezado.
+final empleadosTodosProvider = FutureProvider<List<Empleado>>((ref) {
+  return ref.watch(empleadosRepositoryProvider).list(limit: 100);
 });

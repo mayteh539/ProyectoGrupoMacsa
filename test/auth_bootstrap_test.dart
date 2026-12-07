@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macsa_tickets_app/app.dart';
+import 'package:macsa_tickets_app/features/auth/domain/entities/acceso_reciente.dart';
 import 'package:macsa_tickets_app/features/auth/domain/entities/usuario.dart';
 import 'package:macsa_tickets_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:macsa_tickets_app/features/auth/presentation/providers/auth_provider.dart';
@@ -13,6 +14,10 @@ class _BrokenAuthRepository implements AuthRepository {
 
   @override
   Future<Usuario> me() => throw UnimplementedError();
+
+  @override
+  Future<List<AccesoReciente>> loginHistory({int limit = 10}) =>
+      throw UnimplementedError();
 
   @override
   Future<Usuario> updateProfile(String nombreCompleto) =>

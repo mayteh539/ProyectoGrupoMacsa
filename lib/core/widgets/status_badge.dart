@@ -46,6 +46,8 @@ class StatusBadge extends ConsumerWidget {
       ),
       child: Text(
         catalog?.labelForEstado(estado) ?? labelFor(estado),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           color: color,
           fontSize: compact ? 11 : 12,
@@ -74,12 +76,16 @@ class PriorityBadge extends ConsumerWidget {
       children: [
         Icon(Icons.flag_outlined, size: 14, color: color),
         const SizedBox(width: 4),
-        Text(
-          catalog?.labelForPrioridad(prioridad) ?? labelFor(prioridad),
-          style: TextStyle(
-            color: color,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+        Flexible(
+          child: Text(
+            catalog?.labelForPrioridad(prioridad) ?? labelFor(prioridad),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],

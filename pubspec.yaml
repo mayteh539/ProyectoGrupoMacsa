@@ -25,6 +25,9 @@ dependencies:
   excel: ^4.0.6
   pdf: ^3.12.0
   universal_html: ^2.3.0
+  flutter_local_notifications: ^23.0.4
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:
@@ -51,3 +54,4 @@ flutter:
     - assets/images/imagenTicket.png
     - assets/images/Grupomacsa.png
     - assets/icons/
+    - assets/sounds/

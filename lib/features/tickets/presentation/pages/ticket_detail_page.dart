@@ -1,9 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../../core/services/photo_picker_service.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/api_exception.dart';
+import '../../../../core/services/photo_picker_service.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/widgets/status_badge.dart';
@@ -43,13 +45,106 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
     }
   }
 
+  Future<void> _startAssign(Ticket ticket) async {
+    try {
+      final technicians = await ref.read(techniciansProvider.future);
+      if (!mounted) return;
+      if (technicians.isEmpty) {
+        await _showNoTechnicians();
+        return;
+      }
+      await _assign(ticket, technicians);
+    } catch (error) {
+      _notify('No se pudieron cargar los tecnicos: $error', error: true);
+    }
+  }
+
+  Future<void> _showNoTechnicians() async {
+    // La lista pudo quedar en cache antes de corregir el maestro de empleados.
+    // Se invalida para que el siguiente intento consulte de nuevo al servidor.
+    ref.invalidate(techniciansProvider);
+    final usuario = ref.read(authProvider).user;
+    final puedeGestionar = usuario?.puedeGestionarUsuarios ?? false;
+
+    final destino = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Sin tecnicos disponibles'),
+        content: SizedBox(
+          width: responsiveDialogWidth(dialogContext),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Text(
+                  'Para asignar un ticket debe existir al menos un tecnico que '
+                  'cumpla estas condiciones:',
+                ),
+                SizedBox(height: 12),
+                _RequirementItem(
+                  icon: Icons.verified_user_outlined,
+                  text: 'Cuenta activa con rol TECNICO_IT.',
+                ),
+                _RequirementItem(
+                  icon: Icons.badge_outlined,
+                  text: 'Vinculada a un empleado activo del maestro.',
+                ),
+                _RequirementItem(
+                  icon: Icons.computer_outlined,
+                  text: 'Empleado marcado como personal de IT.',
+                ),
+                SizedBox(height: 12),
+                Text(
+                  'Revise el maestro de empleados y la administracion de '
+                  'usuarios para corregir el registro.',
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cerrar'),
+          ),
+          if (puedeGestionar) ...[
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(dialogContext).pop('usuarios'),
+              icon: const Icon(Icons.manage_accounts_outlined),
+              label: const Text('Usuarios'),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.of(dialogContext).pop('empleados'),
+              icon: const Icon(Icons.groups_2_outlined),
+              label: const Text('Empleados'),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (!mounted || destino == null) return;
+    if (destino == 'empleados') {
+      context.go('/empleados');
+    } else if (destino == 'usuarios') {
+      context.go('/perfil');
+    }
+  }
+
   Future<void> _assign(Ticket ticket, List<Usuario> technicians) async {
     if (technicians.isEmpty) {
-      _notify('No hay tecnicos activos disponibles', error: true);
+      await _showNoTechnicians();
       return;
     }
 
-    var selected = technicians.first.idUsuario;
+    // Si el ticket ya tiene tecnico, se preselecciona para reasignar.
+    var selected =
+        technicians
+            .where((tecnico) => tecnico.idUsuario == ticket.idTecnicoAsignado)
+            .firstOrNull
+            ?.idUsuario ??
+        technicians.first.idUsuario;
     final observacion = TextEditingController();
 
     final confirmed = await showDialog<bool>(
@@ -119,7 +214,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
         _notify(error.toString(), error: true);
       }
     }
-    observacion.dispose();
+    disposeDialogControllers([observacion]);
   }
 
   Future<void> _changeStatus(Ticket ticket, String estado, String label) async {
@@ -178,7 +273,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
         _notify(error.toString(), error: true);
       }
     }
-    observacion.dispose();
+    disposeDialogControllers([observacion]);
   }
 
   Future<void> _addNote(Ticket ticket) async {
@@ -230,7 +325,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
         }
       }
     }
-    observacion.dispose();
+    disposeDialogControllers([observacion]);
   }
 
   Future<void> _addAttachment(Ticket ticket, PhotoSource source) async {
@@ -298,9 +393,20 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
     );
   }
 
+  void _goBack() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      context.go('/tickets');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final detail = ref.watch(ticketDetailProvider(widget.idTicket));
+    final identifier = (widget.idTicket > 0)
+        ? widget.idTicket
+        : (widget.folio?.trim().isNotEmpty == true ? widget.folio!.trim() : 0);
+    final detail = ref.watch(ticketDetailProvider(identifier));
     final user = ref.watch(authProvider).user;
     final ticket = detail.value?.ticket;
     final sinAcceso =
@@ -308,13 +414,22 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: 'Volver',
+          onPressed: _goBack,
+        ),
         title: Text(detail.value?.ticket.folio ?? widget.folio ?? 'Ticket'),
         actions: [
-          IconButton(
+          AppHeaderActionButton(
             tooltip: 'Actualizar',
-            onPressed: () =>
-                ref.invalidate(ticketDetailProvider(widget.idTicket)),
-            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () {
+              ref.invalidate(ticketDetailProvider(identifier));
+              if (ticket != null && ticket.idTicket != identifier) {
+                ref.invalidate(ticketDetailProvider(ticket.idTicket));
+              }
+            },
+            icon: const Icon(Icons.refresh_rounded, size: 21),
           ),
           const NotificationsBell(),
         ],
@@ -322,16 +437,21 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
       body: sinAcceso
           ? AppErrorView(
               message: 'No tiene acceso a este ticket',
-              onRetry: () =>
-                  ref.invalidate(ticketDetailProvider(widget.idTicket)),
+              onBack: _goBack,
+              onRetry: () => ref.invalidate(ticketDetailProvider(identifier)),
             )
           : detail.when(
               loading: () =>
                   const AppLoadingView(message: 'Cargando ticket...'),
               error: (error, _) => AppErrorView(
-                message: error.toString(),
-                onRetry: () =>
-                    ref.invalidate(ticketDetailProvider(widget.idTicket)),
+                message: error is ApiException
+                    ? error.message
+                    : error.toString().replaceFirst(
+                        RegExp(r'^Exception:\s*'),
+                        '',
+                      ),
+                onBack: _goBack,
+                onRetry: () => ref.invalidate(ticketDetailProvider(identifier)),
               ),
               data: (data) => _buildContent(context, data, user),
             ),
@@ -341,11 +461,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
               ticket: detail.value!.ticket,
               user: user,
               busy: _busy,
-              onAssign: () {
-                final technicians =
-                    ref.read(techniciansProvider).value ?? const [];
-                _assign(detail.value!.ticket, technicians);
-              },
+              onAssign: () => _startAssign(detail.value!.ticket),
               onStatus: (estado, label) =>
                   _changeStatus(detail.value!.ticket, estado, label),
               onNote: () => _addNote(detail.value!.ticket),
@@ -370,12 +486,13 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     StatusBadge(ticket.estado),
-                    const SizedBox(width: 10),
                     PriorityBadge(ticket.prioridad),
-                    const Spacer(),
                     Text(
                       formatFecha(ticket.fechaCreacion),
                       style: theme.textTheme.labelSmall?.copyWith(
@@ -570,10 +687,12 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                           : const Color(0xFFC62828),
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      ticket.solucionoProblema == true
-                          ? 'El problema fue solucionado'
-                          : 'El problema no fue solucionado',
+                    Expanded(
+                      child: Text(
+                        ticket.solucionoProblema == true
+                            ? 'El problema fue solucionado'
+                            : 'El problema no fue solucionado',
+                      ),
                     ),
                   ],
                 ),
@@ -694,6 +813,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
 
 bool _puedeVerTicket(Usuario user, Ticket ticket) {
   if (user.isAdmin) return true;
+  if (user.isAuditor) return true;
   if (user.isSolicitante) return ticket.idSolicitante == user.idUsuario;
   if (user.isTecnico) return ticket.idTecnicoAsignado == user.idUsuario;
   return false;
@@ -893,6 +1013,32 @@ class _ActionBar extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Renglon con icono para explicar los requisitos de un tecnico asignable.
+class _RequirementItem extends StatelessWidget {
+  const _RequirementItem({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
+          ),
+        ],
       ),
     );
   }

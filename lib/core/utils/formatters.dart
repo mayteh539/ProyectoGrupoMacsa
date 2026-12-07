@@ -7,6 +7,14 @@ String formatFecha(String? iso) {
   return DateFormat('dd/MM/yyyy HH:mm').format(date);
 }
 
+/// Fecha y hora con segundos, usada cuando el momento exacto importa.
+String formatFechaSegundos(String? iso) {
+  if (iso == null || iso.isEmpty) return '—';
+  final date = DateTime.tryParse(iso)?.toLocal();
+  if (date == null) return '—';
+  return DateFormat('dd/MM/yyyy HH:mm:ss').format(date);
+}
+
 String formatFechaCorta(String? iso) {
   if (iso == null || iso.isEmpty) return '—';
   final date = DateTime.tryParse(iso)?.toLocal();

@@ -129,9 +129,8 @@ class TrendPoint {
   final int atendidos;
 }
 
-/// Filtros aplicables al informe. `idDepartamento` se filtra en cliente porque
-/// el endpoint `/tickets` todavia no expone ese parametro; el resto se envia
-/// al servidor para no traer datos innecesarios.
+/// Filtros aplicables al informe. El endpoint `/tickets` ya acepta
+/// `id_departamento`, asi que todas las condiciones se envian al servidor.
 class ReportFilter {
   const ReportFilter({
     this.desde,
@@ -165,6 +164,7 @@ class ReportFilter {
     final query = <String, dynamic>{};
     if (estado != null) query['estado'] = estado;
     if (prioridad != null) query['prioridad'] = prioridad;
+    if (idDepartamento != null) query['id_departamento'] = idDepartamento;
     if (idTecnico != null) query['id_tecnico'] = idTecnico;
     if (desde != null) {
       query['desde'] = DateFormat('yyyy-MM-dd').format(desde!);

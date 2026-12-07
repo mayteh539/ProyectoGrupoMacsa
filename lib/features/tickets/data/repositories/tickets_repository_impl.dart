@@ -22,7 +22,7 @@ class TicketsRepositoryImpl implements TicketsRepository {
   }
 
   @override
-  Future<TicketDetail> getDetail(int id) => _remote.getDetail(id);
+  Future<TicketDetail> getDetail(Object idOrFolio) => _remote.getDetail(idOrFolio);
 
   @override
   Future<TicketDetail> create({

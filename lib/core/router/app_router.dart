@@ -83,10 +83,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/tickets/:id',
         builder: (context, state) {
-          final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+          final idParam = state.pathParameters['id'] ?? '';
+          final parsedId = int.tryParse(idParam);
+          final queryFolio = state.uri.queryParameters['folio'];
           return TicketDetailPage(
-            idTicket: id,
-            folio: state.uri.queryParameters['folio'],
+            idTicket: parsedId ?? 0,
+            folio: parsedId == null ? idParam : queryFolio,
           );
         },
       ),
