@@ -22,6 +22,7 @@ abstract class TicketsRepository {
     required String prioridad,
     String? comoOcurrio,
     UploadFile? imagen,
+    List<UploadFile> imagenes = const [],
   });
 
   Future<TicketDetail> assign(int id, int idTecnico, {String? observacion});
@@ -30,6 +31,16 @@ abstract class TicketsRepository {
     int id,
     String estado, {
     String? observacion,
+  });
+
+  Future<TicketDetail> pause(int id, String motivo);
+
+  Future<TicketDetail> resume(int id, {String? observacion});
+
+  Future<TicketDetail> registerConformity(
+    int id,
+    String conformidad, {
+    String? motivo,
   });
 
   Future<TicketDetail> addNote(int id, String observacion);

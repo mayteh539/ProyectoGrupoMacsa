@@ -69,11 +69,15 @@ class ApiClient {
     }
   }
 
-  /// Envia un formulario multipart con una imagen opcional.
+  /// Envia un formulario multipart con una o varias imagenes opcionales.
+  ///
+  /// Cada archivo declara su tipo MIME real: el backend rechaza cualquier
+  /// envio que llegue como `application/octet-stream`.
   Future<dynamic> upload(
     String path, {
     Map<String, String> fields = const {},
     UploadFile? image,
+    List<UploadFile> images = const [],
     String fileField = 'imagen',
   }) async {
     try {
@@ -84,11 +88,19 @@ class ApiClient {
         }
       });
 
-      if (image != null) {
+      final archivos = <UploadFile>[
+        ...images,
+        ?image,
+      ];
+      for (final archivo in archivos) {
         formData.files.add(
           MapEntry(
             fileField,
-            MultipartFile.fromBytes(image.bytes, filename: image.name),
+            MultipartFile.fromBytes(
+              archivo.bytes,
+              filename: archivo.name,
+              contentType: DioMediaType.parse(archivo.mimeType),
+            ),
           ),
         );
       }

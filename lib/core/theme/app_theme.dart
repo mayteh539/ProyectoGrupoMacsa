@@ -40,6 +40,31 @@ class AppTheme {
   // Fondo general claro y limpio
   static const Color scaffoldBackground = Color(0xFFF8FAFC);
 
+  /// Tipografia base con numeros tabulares en todo el sistema: fechas, horas,
+  /// marcas de tiempo y contadores de duracion quedan alineados en columnas.
+  static TextTheme _tabularTextTheme(TextTheme base) {
+    TextStyle? tabular(TextStyle? style) => style?.copyWith(
+          fontFeatures: const [FontFeature.tabularFigures()],
+        );
+    return base.copyWith(
+      displayLarge: tabular(base.displayLarge),
+      displayMedium: tabular(base.displayMedium),
+      displaySmall: tabular(base.displaySmall),
+      headlineLarge: tabular(base.headlineLarge),
+      headlineMedium: tabular(base.headlineMedium),
+      headlineSmall: tabular(base.headlineSmall),
+      titleLarge: tabular(base.titleLarge),
+      titleMedium: tabular(base.titleMedium),
+      titleSmall: tabular(base.titleSmall),
+      bodyLarge: tabular(base.bodyLarge),
+      bodyMedium: tabular(base.bodyMedium),
+      bodySmall: tabular(base.bodySmall),
+      labelLarge: tabular(base.labelLarge),
+      labelMedium: tabular(base.labelMedium),
+      labelSmall: tabular(base.labelSmall),
+    );
+  }
+
   static ThemeData get light {
     final baseColorScheme = ColorScheme.fromSeed(
       seedColor: primary,
@@ -65,6 +90,7 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: scaffoldBackground,
+      textTheme: _tabularTextTheme(Typography.material2021().black),
       appBarTheme: const AppBarTheme(
         centerTitle: false,
         elevation: 0,

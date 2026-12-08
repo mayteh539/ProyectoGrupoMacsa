@@ -193,7 +193,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     /// Con muchos destinos y poco ancho se ocultan las etiquetas para que el
     /// texto no se parta ni desborde la barra; al ensanchar, vuelve a mostrarse
     /// solo la etiqueta del destino activo.
-    final ocultarEtiquetas = ancho < 480;
     return Scaffold(
       body: widget.navigationShell,
       bottomNavigationBar: DecoratedBox(
@@ -205,11 +204,10 @@ class _AppShellState extends ConsumerState<AppShell> {
           selectedIndex: indiceSeguro,
           onDestinationSelected: (index) =>
               widget.navigationShell.goBranch(destinations[index].branch),
-          labelBehavior: destinations.length > 5
-              ? (ocultarEtiquetas
-                    ? NavigationDestinationLabelBehavior.alwaysHide
-                    : NavigationDestinationLabelBehavior.onlyShowSelected)
-              : bottomLabelBehavior,
+          labelBehavior: bottomLabelBehaviorFor(
+            count: destinations.length,
+            width: ancho,
+          ),
           destinations: [
             for (final item in destinations)
               NavigationDestination(
@@ -388,7 +386,9 @@ class _SidebarTile extends StatelessWidget {
                             fontWeight: selected
                                 ? FontWeight.w700
                                 : FontWeight.w500,
-                            color: selected ? AppTheme.primary : AppTheme.inkMuted,
+                            color: selected
+                                ? AppTheme.primary
+                                : AppTheme.inkMuted,
                           ),
                         ),
                       ),
@@ -413,7 +413,9 @@ class _SidebarTile extends StatelessWidget {
                           fontWeight: selected
                               ? FontWeight.w700
                               : FontWeight.w500,
-                          color: selected ? AppTheme.primary : AppTheme.inkMuted,
+                          color: selected
+                              ? AppTheme.primary
+                              : AppTheme.inkMuted,
                         ),
                       ),
                     ],

@@ -78,3 +78,23 @@ bool usesVerticalNavigation(Usuario? user) => user?.isAdmin ?? false;
 /// nombre, no solo la seleccionada.
 NavigationDestinationLabelBehavior get bottomLabelBehavior =>
     NavigationDestinationLabelBehavior.alwaysShow;
+
+/// Ancho minimo que necesita cada destino para mostrar su etiqueta sin
+/// recortes (p. ej. "Dashboard", "Auditoria").
+const double minBottomLabelWidth = 88;
+
+/// Decide como mostrar las etiquetas de la barra inferior segun el espacio
+/// real disponible. Con muchos destinos y poco ancho se ocultan por completo
+/// para evitar textos cortados o "OVERFLOWED BY ... PIXELS".
+NavigationDestinationLabelBehavior bottomLabelBehaviorFor({
+  required int count,
+  required double width,
+}) {
+  if (count <= 0 || width / count < minBottomLabelWidth) {
+    return NavigationDestinationLabelBehavior.alwaysHide;
+  }
+  if (count > 5) {
+    return NavigationDestinationLabelBehavior.onlyShowSelected;
+  }
+  return bottomLabelBehavior;
+}

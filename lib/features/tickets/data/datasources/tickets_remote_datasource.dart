@@ -97,6 +97,7 @@ class TicketsRemoteDataSource {
     required String prioridad,
     String? comoOcurrio,
     UploadFile? imagen,
+    List<UploadFile> imagenes = const [],
   }) async {
     final response = await _client.upload(
       '/tickets',
@@ -104,12 +105,54 @@ class TicketsRemoteDataSource {
         'id_equipo': idEquipo.toString(),
         'id_categoria': idCategoria.toString(),
         'asunto': asunto,
-        'descripcion_problema': descripcionProblema,
+        if (descripcionProblema.trim().isNotEmpty)
+          'descripcion_problema': descripcionProblema.trim(),
         'prioridad': prioridad,
         if (comoOcurrio != null && comoOcurrio.trim().isNotEmpty)
           'como_ocurrio': comoOcurrio.trim(),
       },
       image: imagen,
+      images: imagenes,
+    );
+    return TicketDetailModel.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
+  }
+
+  Future<TicketDetailModel> pause(int id, String motivo) async {
+    final response = await _client.patch(
+      '/tickets/$id/pausar',
+      data: {'motivo': motivo},
+    );
+    return TicketDetailModel.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
+  }
+
+  Future<TicketDetailModel> resume(int id, {String? observacion}) async {
+    final response = await _client.patch(
+      '/tickets/$id/reanudar',
+      data: {
+        if (observacion != null && observacion.trim().isNotEmpty)
+          'observacion': observacion.trim(),
+      },
+    );
+    return TicketDetailModel.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
+  }
+
+  Future<TicketDetailModel> registerConformity(
+    int id,
+    String conformidad, {
+    String? motivo,
+  }) async {
+    final response = await _client.post(
+      '/tickets/$id/conformidad',
+      data: {
+        'conformidad': conformidad,
+        if (motivo != null && motivo.trim().isNotEmpty) 'motivo': motivo.trim(),
+      },
     );
     return TicketDetailModel.fromJson(
       Map<String, dynamic>.from(response as Map),

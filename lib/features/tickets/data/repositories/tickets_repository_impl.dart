@@ -33,6 +33,7 @@ class TicketsRepositoryImpl implements TicketsRepository {
     required String prioridad,
     String? comoOcurrio,
     UploadFile? imagen,
+    List<UploadFile> imagenes = const [],
   }) {
     return _remote.create(
       idEquipo: idEquipo,
@@ -42,6 +43,7 @@ class TicketsRepositoryImpl implements TicketsRepository {
       prioridad: prioridad,
       comoOcurrio: comoOcurrio,
       imagen: imagen,
+      imagenes: imagenes,
     );
   }
 
@@ -62,6 +64,25 @@ class TicketsRepositoryImpl implements TicketsRepository {
   @override
   Future<TicketDetail> addNote(int id, String observacion) {
     return _remote.addNote(id, observacion);
+  }
+
+  @override
+  Future<TicketDetail> pause(int id, String motivo) {
+    return _remote.pause(id, motivo);
+  }
+
+  @override
+  Future<TicketDetail> resume(int id, {String? observacion}) {
+    return _remote.resume(id, observacion: observacion);
+  }
+
+  @override
+  Future<TicketDetail> registerConformity(
+    int id,
+    String conformidad, {
+    String? motivo,
+  }) {
+    return _remote.registerConformity(id, conformidad, motivo: motivo);
   }
 
   @override

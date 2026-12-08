@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../theme/tabular_text.dart';
 
 /// Boton de accion compacto y uniforme para barras superiores (refrescar,
 /// notificaciones, etc.) con acabado limpio corporativo.
@@ -281,11 +282,15 @@ class InfoRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.icon,
+    this.tabular = true,
   });
 
   final String label;
   final String value;
   final IconData? icon;
+
+  /// Fuerza numeros tabulares en el valor (fechas, horas, contadores).
+  final bool tabular;
 
   @override
   Widget build(BuildContext context) {
@@ -312,8 +317,10 @@ class InfoRow extends StatelessWidget {
             flex: 3,
             child: Text(
               value,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(fontWeight: FontWeight.w600),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: tabular ? kTabularFigures : null,
+                  ),
             ),
           ),
         ],

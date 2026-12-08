@@ -141,6 +141,11 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
               label: const Text('Equipo'),
             )
           : null,
+      // En pantallas angostas el reloj global ocupa la esquina inferior
+      // derecha; el FAB se mueve a la izquierda para no quedar debajo.
+      floatingActionButtonLocation: MediaQuery.sizeOf(context).width < 900
+          ? FloatingActionButtonLocation.startFloat
+          : null,
       body: Column(
         children: [
           Padding(

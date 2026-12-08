@@ -87,7 +87,9 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         'Técnico: ${filter.tecnicoNombre ?? 'ID ${filter.idTecnico}'}',
       );
     }
-    return partes.isEmpty ? 'Sin filtros: todos los tickets' : partes.join(' · ');
+    return partes.isEmpty
+        ? 'Sin filtros: todos los tickets'
+        : partes.join(' · ');
   }
 
   Future<void> _export(ReportFileType type) async {
@@ -777,19 +779,19 @@ class _ReportFilters extends StatelessWidget {
       trailing: esMovil ? limpiarCompacto : limpiar,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          if (constraints.maxWidth >= 1000) {
+          if (constraints.maxWidth >= 1120) {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                SizedBox(width: 330, child: rangoFechas),
+                Flexible(flex: 3, child: rangoFechas),
                 const SizedBox(width: 10),
-                Expanded(child: estadoField),
+                Expanded(flex: 2, child: estadoField),
                 const SizedBox(width: 10),
-                Expanded(child: departamentoField),
+                Expanded(flex: 2, child: departamentoField),
                 const SizedBox(width: 10),
-                Expanded(child: prioridadField),
+                Expanded(flex: 2, child: prioridadField),
                 const SizedBox(width: 10),
-                Expanded(child: tecnicoField),
+                Expanded(flex: 2, child: tecnicoField),
               ],
             );
           }
@@ -838,7 +840,8 @@ class _DateRangeControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final formato = DateFormat('dd/MM/yyyy');
+    final formato = DateFormat('dd/MM/yy');
+    final compacto = MediaQuery.sizeOf(context).width < 420;
     return Container(
       constraints: const BoxConstraints(minHeight: 48),
       decoration: BoxDecoration(
@@ -848,13 +851,13 @@ class _DateRangeControl extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const SizedBox(width: 10),
-          const Icon(
+          SizedBox(width: compacto ? 8 : 10),
+          Icon(
             Icons.calendar_month_outlined,
-            size: 17,
+            size: compacto ? 15 : 17,
             color: AppTheme.secondary,
           ),
-          const SizedBox(width: 6),
+          SizedBox(width: compacto ? 2 : 6),
           Expanded(
             child: _DateSegment(
               label: 'Desde',
@@ -877,11 +880,14 @@ class _DateRangeControl extends StatelessWidget {
               icon: const Icon(Icons.close_rounded, size: 15),
               color: AppTheme.secondary,
               visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 34, height: 40),
+              constraints: BoxConstraints.tightFor(
+                width: compacto ? 28 : 34,
+                height: 40,
+              ),
               padding: EdgeInsets.zero,
             )
           else
-            const SizedBox(width: 8),
+            SizedBox(width: compacto ? 4 : 8),
         ],
       ),
     );
@@ -913,6 +919,9 @@ class _DateSegment extends StatelessWidget {
           children: [
             Text(
               label.toUpperCase(),
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 8,
                 fontWeight: FontWeight.w700,

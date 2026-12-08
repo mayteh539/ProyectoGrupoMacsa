@@ -35,8 +35,19 @@ class Ticket {
     this.solucionoProblema,
     this.nivelSatisfaccion,
     this.comentariosEncuesta,
+    this.categoriaEncuesta,
+    this.rutaFotoEncuesta,
     this.fechaRespuesta,
     this.minutosResolucion,
+    this.fechaInicioAtencion,
+    this.minutosPausa = 0,
+    this.estaEnPausa = false,
+    this.fechaPausa,
+    this.motivoPausa,
+    this.minutosTrabajados,
+    this.conformidad,
+    this.fechaConformidad,
+    this.motivoRechazo,
     this.idEmpleado,
     this.empleado,
     this.empleadoPuesto,
@@ -80,9 +91,20 @@ class Ticket {
   final bool? solucionoProblema;
   final int? nivelSatisfaccion;
   final String? comentariosEncuesta;
+  final String? categoriaEncuesta;
+  final String? rutaFotoEncuesta;
   final String? fechaRespuesta;
   final int totalAdjuntos;
   final int? minutosResolucion;
+  final String? fechaInicioAtencion;
+  final int minutosPausa;
+  final bool estaEnPausa;
+  final String? fechaPausa;
+  final String? motivoPausa;
+  final int? minutosTrabajados;
+  final String? conformidad;
+  final String? fechaConformidad;
+  final String? motivoRechazo;
   final int? idEmpleado;
   final String? empleado;
   final String? empleadoPuesto;
@@ -99,8 +121,20 @@ class Ticket {
       : 'Sin centro de costo';
   bool get estaCerrado => estado == 'CERRADO' || estado == 'CANCELADO';
   bool get estaResuelto => estado == 'RESUELTO';
-  bool get pendienteEncuesta => estado == 'RESUELTO' && idEncuesta == null;
+  bool get pendienteEncuesta =>
+      (estado == 'RESUELTO' || estado == 'CERRADO') && idEncuesta == null;
+  bool get pendienteConformidad => estado == 'RESUELTO';
+  bool get conformidadAceptada => conformidad == 'ACEPTA';
+  bool get conformidadRechazada => conformidad == 'RECHAZA';
   bool get tieneTecnico => idTecnicoAsignado != null;
+
+  /// Minutos efectivos trabajados: descuenta las pausas registradas.
+  int? get tiempoTrabajadoEfectivo {
+    if (minutosTrabajados != null) return minutosTrabajados;
+    if (minutosResolucion == null) return null;
+    final neto = minutosResolucion! - minutosPausa;
+    return neto < 0 ? 0 : neto;
+  }
 
   String get equipoDescripcion {
     final partes = [
@@ -174,6 +208,14 @@ class KardexEntry {
         return 'Nota';
       case 'ADJUNTO':
         return 'Evidencia adjunta';
+      case 'PAUSA':
+        return 'Trabajo pausado';
+      case 'REANUDACION':
+        return 'Trabajo reanudado';
+      case 'CONFORMIDAD':
+        return 'Conformidad del solicitante';
+      case 'RECHAZO':
+        return 'Solicitante reporto que persiste';
       case 'ENCUESTA':
         return 'Encuesta de satisfaccion';
       default:
