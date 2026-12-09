@@ -2,8 +2,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macsa_tickets_app/core/widgets/honduras_clock.dart';
 
+Widget _headerHarness({
+  required GlobalKey contentKey,
+  required double textScale,
+}) {
+  return MaterialApp(
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(textScale)),
+      child: child ?? const SizedBox.shrink(),
+    ),
+    home: Column(
+      children: [
+        const HondurasClockHeader(),
+        Expanded(child: SizedBox.expand(key: contentKey)),
+      ],
+    ),
+  );
+}
+
+/// Recorre todos los tramos de texto de un [RichText] para inspeccionar estilos.
+Iterable<TextSpan> _flatten(InlineSpan span) sync* {
+  if (span is TextSpan) {
+    yield span;
+    for (final child in span.children ?? const <InlineSpan>[]) {
+      yield* _flatten(child);
+    }
+  }
+}
+
 void main() {
-  testWidgets('no desborda en 320 px con el texto ampliado', (tester) async {
+  testWidgets('el reloj no desborda en 320 px con el texto ampliado', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 480);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -31,128 +62,111 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('el reloj flotante no bloquea los toques de debajo', (
-    tester,
-  ) async {
+  testWidgets('el reloj usa numeros tabulares', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    var tapped = false;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Stack(
-            fit: StackFit.expand,
-            alignment: Alignment.topLeft,
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => tapped = true,
-                ),
-              ),
-              const FloatingHondurasClock(),
-            ],
-          ),
-        ),
+      const MaterialApp(
+        home: Scaffold(body: Center(child: HondurasClock(compact: true))),
       ),
     );
 
-    final clock = find.byType(HondurasClock);
-    expect(clock, findsOneWidget);
-
-    // Un toque sobre el reloj debe atravesarlo y llegar al fondo.
-    await tester.tapAt(tester.getRect(clock).center);
-    await tester.pump();
-
-    expect(tapped, isTrue);
+    final hora = RegExp(r'^\d{2}:\d{2}:\d{2}$');
+    var encontrado = false;
+    for (final richText in tester.widgetList<RichText>(find.byType(RichText))) {
+      for (final span in _flatten(richText.text)) {
+        if (span.text != null && hora.hasMatch(span.text!)) {
+          final features = span.style?.fontFeatures ?? const [];
+          expect(
+            features.any((feature) => feature.feature == 'tnum'),
+            isTrue,
+            reason: 'La hora debe usar FontFeature.tabularFigures().',
+          );
+          encontrado = true;
+        }
+      }
+    }
+    expect(encontrado, isTrue, reason: 'No se encontro el texto de la hora.');
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets(
-    'en Android el reloj queda sobre la barra inferior y a la derecha',
-    (tester) async {
-      tester.view.physicalSize = const Size(360, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+  for (final ancho in <double>[320, 360, 600]) {
+    testWidgets(
+      'el encabezado compacto no desborda ni tapa contenido a $ancho px',
+      (tester) async {
+        tester.view.physicalSize = Size(ancho, 700);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: Stack(
-              fit: StackFit.expand,
-              children: [FloatingHondurasClock()],
-            ),
-          ),
-        ),
-      );
+        final contentKey = GlobalKey();
+        await tester.pumpWidget(
+          _headerHarness(contentKey: contentKey, textScale: 1.8),
+        );
 
-      final rect = tester.getRect(find.byType(HondurasClock));
-      // Reserva de la barra de navegación inferior (80 px + margen).
-      expect(rect.bottom, lessThanOrEqualTo(640 - 80));
-      // Compacto: no se sale por la derecha y no invade el menú lateral.
-      expect(rect.right, lessThanOrEqualTo(360 - 12));
-      expect(rect.left, greaterThan(0));
+        final headerRect = tester.getRect(find.byType(HondurasClockHeader));
+        final contentRect = tester.getRect(find.byKey(contentKey));
+        final clockRect = tester.getRect(find.byType(HondurasClock));
 
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
+        // El encabezado esta arriba y el contenido empieza donde termina.
+        expect(headerRect.top, 0);
+        expect(headerRect.bottom, HondurasClockHeader.compactHeight);
+        expect(contentRect.top, greaterThanOrEqualTo(headerRect.bottom));
 
-  testWidgets(
-    'en Android el reloj ocupa una franja reservada y no tapa contenido',
-    (tester) async {
-      tester.view.physicalSize = const Size(360, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+        // El reloj queda dentro de la pantalla y con la etiqueta corta.
+        expect(clockRect.left, greaterThanOrEqualTo(0));
+        expect(clockRect.right, lessThanOrEqualTo(ancho));
+        expect(find.text('Honduras · UTC-6'), findsOneWidget);
 
-      final contentKey = GlobalKey();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Column(
-            children: [
-              Expanded(child: SizedBox.expand(key: contentKey)),
-              const HondurasClockFooter(),
-            ],
-          ),
-        ),
-      );
+        expect(tester.takeException(), isNull);
 
-      final contentRect = tester.getRect(find.byKey(contentKey));
-      final clockRect = tester.getRect(find.byType(HondurasClock));
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
 
-      // El reloj empieza donde termina el contenido: no se superpone.
-      expect(clockRect.top, greaterThanOrEqualTo(contentRect.bottom));
-      expect(clockRect.bottom, lessThanOrEqualTo(640));
-      expect(clockRect.right, lessThanOrEqualTo(360 - 12));
-
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
-
-  testWidgets('en Web el reloj deja libre el menú lateral izquierdo', (
+  testWidgets('en Web el encabezado muestra la leyenda completa', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1000, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
+    final contentKey = GlobalKey();
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: Stack(
-            fit: StackFit.expand,
-            children: [FloatingHondurasClock()],
-          ),
-        ),
-      ),
+      _headerHarness(contentKey: contentKey, textScale: 1.3),
     );
 
-    final rect = tester.getRect(find.byType(HondurasClock));
-    // El sidebar colapsado mide 84 px: el reloj debe empezar a su derecha.
-    expect(rect.left, greaterThanOrEqualTo(84));
-    expect(rect.bottom, lessThanOrEqualTo(700 - 16));
+    final headerRect = tester.getRect(find.byType(HondurasClockHeader));
+    final contentRect = tester.getRect(find.byKey(contentKey));
+
+    expect(headerRect.bottom, HondurasClockHeader.wideHeight);
+    expect(contentRect.top, greaterThanOrEqualTo(headerRect.bottom));
+    expect(find.text('Hora oficial de Honduras · UTC-6'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('el encabezado respeta el safe area superior', (tester) async {
+    tester.view.physicalSize = const Size(360, 700);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 24);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: HondurasClockHeader())),
+    );
+
+    final headerRect = tester.getRect(find.byType(HondurasClockHeader));
+    final clockRect = tester.getRect(find.byType(HondurasClock));
+
+    // La franja completa incluye el inset del sistema y el reloj queda debajo.
+    expect(headerRect.top, 0);
+    expect(headerRect.bottom, 24 + HondurasClockHeader.compactHeight);
+    expect(clockRect.top, greaterThanOrEqualTo(24));
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

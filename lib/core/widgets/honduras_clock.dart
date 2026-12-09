@@ -14,10 +14,13 @@ import '../utils/honduras_time.dart';
 /// - El icono cambia entre sol de manana, sol de tarde (con transicion de color
 ///   progresiva) y luna de noche.
 class HondurasClock extends StatefulWidget {
-  const HondurasClock({super.key, this.compact = false});
+  const HondurasClock({super.key, this.compact = false, this.plain = false});
 
   /// Modo compacto para pantallas angostas: oculta la fecha y reduce tamano.
   final bool compact;
+
+  /// Sin tarjeta, borde ni sombra: se integra a la barra superior.
+  final bool plain;
 
   @override
   State<HondurasClock> createState() => _HondurasClockState();
@@ -59,6 +62,7 @@ class _HondurasClockState extends State<HondurasClock> {
     final time = HondurasTime.formatTime(_now);
     final meridian = HondurasTime.meridian(_now);
     final compact = widget.compact;
+    final plain = widget.plain;
 
     final dateStyle = (theme.textTheme.labelSmall ?? const TextStyle())
         .copyWith(
@@ -94,24 +98,28 @@ class _HondurasClockState extends State<HondurasClock> {
           type: MaterialType.transparency,
           child: Container(
             constraints: BoxConstraints(maxWidth: compact ? 150 : 196),
-            padding: EdgeInsets.fromLTRB(
-              compact ? 7 : 9,
-              compact ? 5 : 7,
-              compact ? 9 : 11,
-              compact ? 5 : 7,
-            ),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(compact ? 12 : 14),
-              border: Border.all(color: AppTheme.border),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x140F172A),
-                  blurRadius: 14,
-                  offset: Offset(0, 5),
-                ),
-              ],
-            ),
+            padding: plain
+                ? EdgeInsets.zero
+                : EdgeInsets.fromLTRB(
+                    compact ? 7 : 9,
+                    compact ? 5 : 7,
+                    compact ? 9 : 11,
+                    compact ? 5 : 7,
+                  ),
+            decoration: plain
+                ? null
+                : BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(compact ? 12 : 14),
+                    border: Border.all(color: AppTheme.border),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x140F172A),
+                        blurRadius: 14,
+                        offset: Offset(0, 5),
+                      ),
+                    ],
+                  ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -161,95 +169,68 @@ class _HondurasClockState extends State<HondurasClock> {
   }
 }
 
-/// Coloca el reloj en una esquina segura y por encima de la navegacion.
+/// Barra superior global con la hora oficial de Honduras (UTC-6).
 ///
-/// El [IgnorePointer] garantiza que el reloj nunca consuma toques: los botones
-/// y campos que queden debajo siguen respondiendo con normalidad.
-class FloatingHondurasClock extends StatelessWidget {
-  const FloatingHondurasClock({super.key});
+/// Ocupa espacio real en el layout (no flota sobre el contenido) y respeta el
+/// safe area del sistema. En Android/pantallas angostas usa el reloj compacto
+/// para no desplazar ni recortar el menu lateral, los titulos ni las acciones.
+class HondurasClockHeader extends StatelessWidget {
+  const HondurasClockHeader({super.key});
 
-  /// Ancho a partir del cual la app usa panel lateral (sin barra inferior).
-  static const double _wideBreakpoint = 900;
+  /// Mismo punto de corte que la navegacion principal (panel lateral).
+  static const double wideBreakpoint = 900;
 
-  /// Ancho del panel lateral colapsado (900-1149 px).
-  static const double _sidebarCollapsed = 84;
-
-  /// Ancho del panel lateral extendido (>=1150 px).
-  static const double _sidebarExtended = 224;
+  /// Alto interno de la barra (sin contar el safe area del sistema).
+  static const double compactHeight = 38;
+  static const double wideHeight = 46;
 
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final isWide = width >= _wideBreakpoint;
-    final compact = !isWide;
+    final compact = width < wideBreakpoint;
 
-    if (isWide) {
-      // Web/escritorio: el menú lateral vive a la izquierda, así que el reloj
-      // se desplaza al área de contenido (a la derecha del panel) para no
-      // tapar ningún elemento del menú ni el FAB de la esquina inferior.
-      final sidebar = width >= 1150 ? _sidebarExtended : _sidebarCollapsed;
-      return Positioned.fill(
-        child: SafeArea(
-          child: Align(
-            alignment: Alignment.bottomLeft,
-            child: Padding(
-              padding: EdgeInsets.only(
-                left: sidebar + 16,
-                right: 16,
-                bottom: 16,
+    final label = compact
+        ? 'Honduras · UTC-6'
+        : 'Hora oficial de Honduras · UTC-6';
+
+    return Material(
+      color: Colors.white,
+      child: SafeArea(
+        bottom: false,
+        child: Container(
+          constraints: BoxConstraints(
+            minHeight: compact ? compactHeight : wideHeight,
+          ),
+          padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 20),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppTheme.border)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.public_rounded,
+                size: compact ? 13 : 15,
+                color: AppTheme.secondary,
               ),
-              child: const IgnorePointer(child: HondurasClock()),
-            ),
-          ),
-        ),
-      );
-    }
-
-    // Android/pantallas angostas: barra de navegación inferior, por lo que el
-    // reloj compacto se ancla arriba de la barra y a la derecha. Así no tapa
-    // títulos alineados a la izquierda (p. ej. "Métricas") ni el menú lateral.
-    return Positioned.fill(
-      child: SafeArea(
-        child: Align(
-          alignment: Alignment.bottomRight,
-          child: Padding(
-            padding: const EdgeInsets.only(left: 12, right: 12, bottom: 86),
-            child: IgnorePointer(child: HondurasClock(compact: compact)),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Franja inferior reservada para el reloj en pantallas angostas.
-///
-/// A diferencia del reloj flotante, esta franja ocupa espacio real en el
-/// layout (debajo de la barra de navegacion) por lo que nunca se superpone con
-/// tarjetas, titulos como "Metricas" ni con el contenido que se desplaza.
-class HondurasClockFooter extends StatelessWidget {
-  const HondurasClockFooter({super.key});
-
-  /// Alto interno de la franja (sin contar el safe area del sistema).
-  static const double contentHeight = 46;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppTheme.scaffoldBackground,
-        border: Border(top: BorderSide(color: AppTheme.border)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: contentHeight,
-          child: const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: IgnorePointer(child: HondurasClock(compact: true)),
-            ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: compact ? 10.5 : 11.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
+                    color: AppTheme.inkMuted,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Spacer(),
+              HondurasClock(compact: compact, plain: true),
+            ],
           ),
         ),
       ),

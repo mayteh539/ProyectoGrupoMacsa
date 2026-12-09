@@ -41,7 +41,10 @@ void main() {
     final catalog = _catalog();
 
     test('mapea catalogos, etiquetas y color desde la API', () {
-      expect(catalog.activeEstados.map((item) => item.clave), ['ABIERTO', 'CERRADO']);
+      expect(catalog.activeEstados.map((item) => item.clave), [
+        'ABIERTO',
+        'CERRADO',
+      ]);
       expect(catalog.labelForEstado('ABIERTO'), 'Abierto');
       expect(catalog.colorForPrioridad('MEDIA'), '#1B4965');
       expect(catalog.activeCategoriasEquipo.single.nombre, 'PC');
@@ -70,7 +73,10 @@ void main() {
         contains('Permiso de camara'),
       );
       expect(
-        PhotoPickerService.errorMessage(Exception('unknown'), PhotoSource.gallery),
+        PhotoPickerService.errorMessage(
+          Exception('unknown'),
+          PhotoSource.gallery,
+        ),
         'No se pudo cargar la imagen. Intenta nuevamente.',
       );
     });

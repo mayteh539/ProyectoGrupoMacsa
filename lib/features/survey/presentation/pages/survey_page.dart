@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/models/upload_file.dart';
+import '../../../../core/services/image_upload_validator.dart';
+import '../../../../core/services/photo_picker_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../tickets/presentation/providers/tickets_provider.dart';
@@ -18,14 +21,49 @@ class SurveyPage extends ConsumerStatefulWidget {
 
 class _SurveyPageState extends ConsumerState<SurveyPage> {
   final _comentariosController = TextEditingController();
+  final _photoPicker = PhotoPickerService();
   bool _solucionoProblema = true;
   int _nivelSatisfaccion = 5;
+  String? _categoria;
+  UploadFile? _foto;
   bool _enviando = false;
+
+  /// Categorias de atencion disponibles para clasificar la encuesta.
+  static const List<String> _categorias = <String>[
+    'Cámaras',
+    'Hardware',
+    'Software',
+    'Redes',
+    'Impresoras',
+    'Accesos',
+    'Otro',
+  ];
 
   @override
   void dispose() {
     _comentariosController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickFoto(PhotoSource source) async {
+    try {
+      final foto = await _photoPicker.pick(source);
+      if (foto == null || !mounted) return;
+      final error = ImageUploadValidator.validate(foto);
+      if (error != null) {
+        if (!mounted) return;
+        showAppSnackBar(context, error, error: true);
+        return;
+      }
+      setState(() => _foto = ImageUploadValidator.normalize(foto));
+    } catch (error) {
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        PhotoPickerService.errorMessage(error, source),
+        error: true,
+      );
+    }
   }
 
   Future<void> _enviar() async {
@@ -38,6 +76,8 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
             solucionoProblema: _solucionoProblema,
             nivelSatisfaccion: _nivelSatisfaccion,
             comentarios: _comentariosController.text,
+            categoria: _categoria,
+            imagen: _foto,
           );
       if (!mounted) return;
       showAppSnackBar(context, 'Encuesta registrada. El ticket fue cerrado.');
@@ -149,12 +189,37 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
                               label: 'No, sigue el problema',
                               icon: Icons.cancel_outlined,
                               selected: !_solucionoProblema,
-                              color: const Color(0xFFC62828),
+                              color: AppTheme.danger,
                               onTap: () =>
                                   setState(() => _solucionoProblema = false),
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    SectionCard(
+                      title: 'Categoria de la atencion',
+                      icon: Icons.category_outlined,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _categoria,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: '¿Sobre que fue el soporte? (opcional)',
+                        ),
+                        items: [
+                          for (final categoria in _categorias)
+                            DropdownMenuItem<String>(
+                              value: categoria,
+                              child: Text(
+                                categoria,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: _enviando
+                            ? null
+                            : (value) => setState(() => _categoria = value),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -207,6 +272,73 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
                           hintText: 'Cuentanos como fue la atencion (opcional)',
                           alignLabelWithHint: true,
                         ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    SectionCard(
+                      title: 'Evidencia fotografica (opcional)',
+                      icon: Icons.add_a_photo_outlined,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Puedes adjuntar una foto del equipo o del area atendida '
+                            '(JPG, PNG o WEBP, max 5 MB).',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          if (_foto != null) ...[
+                            const SizedBox(height: 8),
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              leading: const Icon(Icons.image_outlined),
+                              title: Text(
+                                _foto!.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                '${(_foto!.sizeBytes / 1024).toStringAsFixed(0)} KB',
+                              ),
+                              trailing: IconButton(
+                                tooltip: 'Quitar',
+                                onPressed: _enviando
+                                    ? null
+                                    : () => setState(() => _foto = null),
+                                icon: const Icon(Icons.delete_outline_rounded),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: _enviando
+                                    ? null
+                                    : () => _pickFoto(PhotoSource.gallery),
+                                icon: const Icon(Icons.photo_library_outlined),
+                                label: Text(
+                                  _foto == null
+                                      ? 'Seleccionar de galeria'
+                                      : 'Cambiar imagen',
+                                ),
+                              ),
+                              if (PhotoPickerService.supportsCamera &&
+                                  _foto == null)
+                                OutlinedButton.icon(
+                                  onPressed: _enviando
+                                      ? null
+                                      : () => _pickFoto(PhotoSource.camera),
+                                  icon: const Icon(Icons.photo_camera_outlined),
+                                  label: const Text('Tomar foto con camara'),
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 24),

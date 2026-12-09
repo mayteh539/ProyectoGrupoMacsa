@@ -17,7 +17,12 @@ class AppTheme {
   // Acentos institucionales para datos y estados.
   static const Color accentBlue = Color(0xFF0284C7);
   static const Color accentTeal = Color(0xFF0E7490);
-  static const Color danger = Color(0xFFB42318);
+
+  // Rojo corporativo suave para alertas e indicadores criticos: resalta sin
+  // resultar agresivo. Se usa fondo, borde y texto/icono por separado.
+  static const Color danger = Color(0xFFB91C1C);
+  static const Color dangerSoft = Color(0xFFFEF2F2);
+  static const Color dangerBorder = Color(0xFFFECACA);
 
   // Neutros de apoyo para texto, bordes y fondos secundarios.
   static const Color ink = Color(0xFF0F172A);
@@ -43,9 +48,8 @@ class AppTheme {
   /// Tipografia base con numeros tabulares en todo el sistema: fechas, horas,
   /// marcas de tiempo y contadores de duracion quedan alineados en columnas.
   static TextTheme _tabularTextTheme(TextTheme base) {
-    TextStyle? tabular(TextStyle? style) => style?.copyWith(
-          fontFeatures: const [FontFeature.tabularFigures()],
-        );
+    TextStyle? tabular(TextStyle? style) =>
+        style?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
     return base.copyWith(
       displayLarge: tabular(base.displayLarge),
       displayMedium: tabular(base.displayMedium),
@@ -84,6 +88,9 @@ class AppTheme {
       outline: const Color(0xFF94A3B8),
       outlineVariant: border,
       error: danger,
+      onError: Colors.white,
+      errorContainer: dangerSoft,
+      onErrorContainer: danger,
     );
 
     return ThemeData(
@@ -189,35 +196,114 @@ class AppTheme {
           ),
         ),
       ),
+      // Boton principal: azul marino corporativo, sin elevacion y con
+      // espaciado uniforme en cualquier tamano de pantalla.
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: primary,
-          foregroundColor: Colors.white,
+        style:
+            FilledButton.styleFrom(
+              backgroundColor: primary,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: const Color(0xFFCBD5E1),
+              disabledForegroundColor: Colors.white,
+              elevation: 0,
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              textStyle: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.1,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ).copyWith(
+              overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return Colors.white.withValues(alpha: 0.18);
+                }
+                if (states.contains(WidgetState.hovered)) {
+                  return Colors.white.withValues(alpha: 0.10);
+                }
+                return null;
+              }),
+            ),
+      ),
+      // Boton secundario: fondo blanco, borde sutil y texto azul marino.
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style:
+            OutlinedButton.styleFrom(
+              foregroundColor: primary,
+              backgroundColor: Colors.white,
+              disabledForegroundColor: inkMuted.withValues(alpha: 0.45),
+              disabledBackgroundColor: scaffoldBackground,
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              side: const BorderSide(color: border),
+              textStyle: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.1,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ).copyWith(
+              overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return primary.withValues(alpha: 0.10);
+                }
+                if (states.contains(WidgetState.hovered)) {
+                  return primary.withValues(alpha: 0.05);
+                }
+                return null;
+              }),
+            ),
+      ),
+      // Botones elevados heredados: mismo acabado limpio en blanco.
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          foregroundColor: primary,
+          backgroundColor: Colors.white,
+          disabledForegroundColor: inkMuted.withValues(alpha: 0.45),
+          disabledBackgroundColor: scaffoldBackground,
           elevation: 0,
           minimumSize: const Size(0, 44),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: ink,
-          backgroundColor: Colors.white,
-          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           side: const BorderSide(color: border),
+          textStyle: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
         ),
       ),
+      // Acciones terciarias: acento turquesa suave corporativo.
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: primary,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
+        style:
+            TextButton.styleFrom(
+              foregroundColor: accentTeal,
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              textStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ).copyWith(
+              overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return accentTeal.withValues(alpha: 0.12);
+                }
+                if (states.contains(WidgetState.hovered)) {
+                  return accentTeal.withValues(alpha: 0.06);
+                }
+                return null;
+              }),
+            ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primary,

@@ -1,3 +1,4 @@
+import '../../../../core/models/upload_file.dart';
 import '../entities/encuesta.dart';
 
 abstract class SurveyRepository {
@@ -8,5 +9,7 @@ abstract class SurveyRepository {
     required bool solucionoProblema,
     required int nivelSatisfaccion,
     String? comentarios,
+    String? categoria,
+    UploadFile? imagen,
   });
 }

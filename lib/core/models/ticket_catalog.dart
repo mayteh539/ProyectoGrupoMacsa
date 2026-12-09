@@ -78,15 +78,21 @@ class TicketCatalog {
     );
   }
 
-  static List<CatalogOption> _options(Object? value) => (value as List? ?? const [])
-      .whereType<Map>()
-      .map((item) => CatalogOption.fromJson(Map<String, dynamic>.from(item)))
-      .toList();
+  static List<CatalogOption> _options(Object? value) =>
+      (value as List? ?? const [])
+          .whereType<Map>()
+          .map(
+            (item) => CatalogOption.fromJson(Map<String, dynamic>.from(item)),
+          )
+          .toList();
 
   static List<NamedCatalogOption> _named(Object? value) =>
       (value as List? ?? const [])
           .whereType<Map>()
-          .map((item) => NamedCatalogOption.fromJson(Map<String, dynamic>.from(item)))
+          .map(
+            (item) =>
+                NamedCatalogOption.fromJson(Map<String, dynamic>.from(item)),
+          )
           .toList();
 
   static List<CatalogOption> _roles(Object? value) =>
@@ -126,9 +132,14 @@ class TicketCatalog {
   }
 
   static String _label(List<CatalogOption> options, String clave) =>
-      options.where((item) => item.clave == clave).map((item) => item.etiqueta).firstOrNull ??
+      options
+          .where((item) => item.clave == clave)
+          .map((item) => item.etiqueta)
+          .firstOrNull ??
       clave;
 
-  static String? _color(List<CatalogOption> options, String clave) =>
-      options.where((item) => item.clave == clave).map((item) => item.color).firstOrNull;
+  static String? _color(List<CatalogOption> options, String clave) => options
+      .where((item) => item.clave == clave)
+      .map((item) => item.color)
+      .firstOrNull;
 }

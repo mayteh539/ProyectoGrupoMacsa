@@ -10,6 +10,8 @@ class EncuestaModel extends Encuesta {
     required super.nivelSatisfaccion,
     required super.fechaRespuesta,
     super.comentarios,
+    super.categoria,
+    super.fotoUrl,
   });
 
   factory EncuestaModel.fromJson(Map<String, dynamic> json) {
@@ -21,6 +23,8 @@ class EncuestaModel extends Encuesta {
       solucionoProblema: json['soluciono_problema'] as bool? ?? false,
       nivelSatisfaccion: _toInt(json['nivel_satisfaccion']),
       comentarios: json['comentarios'] as String?,
+      categoria: json['categoria'] as String?,
+      fotoUrl: json['foto_url'] as String?,
       fechaRespuesta: json['fecha_respuesta'] as String? ?? '',
     );
   }

@@ -56,7 +56,9 @@ void main() {
     expect(state.error, contains('API_URL'));
   });
 
-  testWidgets('un error de arranque muestra la pantalla de error', (tester) async {
+  testWidgets('un error de arranque muestra la pantalla de error', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [

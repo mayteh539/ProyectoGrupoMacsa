@@ -13,9 +13,8 @@ void main() {
     });
 
     test('clasifica manana, tarde y noche con limites exactos', () {
-      DayPhase at(int hour, [int minute = 0]) => HondurasTime.phaseFor(
-        DateTime.utc(2026, 12, 8, hour, minute),
-      );
+      DayPhase at(int hour, [int minute = 0]) =>
+          HondurasTime.phaseFor(DateTime.utc(2026, 12, 8, hour, minute));
 
       expect(at(4, 59), DayPhase.night);
       expect(at(5), DayPhase.morning);
@@ -27,18 +26,12 @@ void main() {
     });
 
     test('el progreso de la tarde avanza de 0 a 1', () {
-      expect(
-        HondurasTime.afternoonProgress(DateTime.utc(2026, 12, 8, 12)),
-        0,
-      );
+      expect(HondurasTime.afternoonProgress(DateTime.utc(2026, 12, 8, 12)), 0);
       expect(
         HondurasTime.afternoonProgress(DateTime.utc(2026, 12, 8, 15)),
         closeTo(0.5, 0.0001),
       );
-      expect(
-        HondurasTime.afternoonProgress(DateTime.utc(2026, 12, 8, 18)),
-        1,
-      );
+      expect(HondurasTime.afternoonProgress(DateTime.utc(2026, 12, 8, 18)), 1);
     });
 
     test('formatea hora de 12 horas, meridiano y fecha en espanol', () {

@@ -30,12 +30,9 @@ class EmpleadosNotifier extends AsyncNotifier<List<Empleado>> {
   Future<List<Empleado>> build() => _load();
 
   Future<List<Empleado>> _load() {
-    return ref.read(empleadosRepositoryProvider).list(
-          search: _search,
-          soloIt: _soloIt,
-          activo: _activo,
-          limit: 100,
-        );
+    return ref
+        .read(empleadosRepositoryProvider)
+        .list(search: _search, soloIt: _soloIt, activo: _activo, limit: 100);
   }
 
   Future<void> search(String value) async {
@@ -57,7 +54,9 @@ class EmpleadosNotifier extends AsyncNotifier<List<Empleado>> {
   }
 
   Future<Empleado> create(Map<String, dynamic> payload) async {
-    final empleado = await ref.read(empleadosRepositoryProvider).create(payload);
+    final empleado = await ref
+        .read(empleadosRepositoryProvider)
+        .create(payload);
     state = await AsyncValue.guard(_load);
     ref.invalidate(empleadosTodosProvider);
     return empleado;

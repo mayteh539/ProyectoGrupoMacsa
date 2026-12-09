@@ -516,9 +516,9 @@ class _AlertsBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.dangerSoft,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _alertColor.withValues(alpha: 0.4)),
+        border: Border.all(color: AppTheme.dangerBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -555,6 +555,7 @@ class _AlertsBanner extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
+                      color: _alertColor,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -683,8 +684,13 @@ class _KpiCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: data.color.withValues(alpha: 0.10),
+                  color: data.color == AppTheme.danger
+                      ? AppTheme.dangerSoft
+                      : data.color.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(10),
+                  border: data.color == AppTheme.danger
+                      ? Border.all(color: AppTheme.dangerBorder)
+                      : null,
                 ),
                 child: Icon(data.icon, size: 18, color: data.color),
               ),

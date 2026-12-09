@@ -20,9 +20,16 @@ class UsuarioModel extends Usuario {
     super.puesto,
     super.areaCentroCosto,
     super.esPersonalIt,
+    super.puedePausar,
+    super.puedeReanudar,
+    super.puedeReasignar,
+    super.puedeResolver,
   });
 
   factory UsuarioModel.fromJson(Map<String, dynamic> json) {
+    final permisos = json['permisos'] is Map
+        ? Map<String, dynamic>.from(json['permisos'] as Map)
+        : const <String, dynamic>{};
     return UsuarioModel(
       idUsuario: _toInt(json['id_usuario']),
       nombreCompleto: json['nombre_completo'] as String? ?? '',
@@ -41,6 +48,10 @@ class UsuarioModel extends Usuario {
       puesto: json['puesto'] as String?,
       areaCentroCosto: json['area_centro_costo'] as String?,
       esPersonalIt: _nullableBool(json['es_personal_it']),
+      puedePausar: _nullableBool(permisos['puede_pausar']) ?? true,
+      puedeReanudar: _nullableBool(permisos['puede_reanudar']) ?? true,
+      puedeReasignar: _nullableBool(permisos['puede_reasignar']) ?? false,
+      puedeResolver: _nullableBool(permisos['puede_resolver']) ?? true,
     );
   }
 

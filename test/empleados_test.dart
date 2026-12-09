@@ -26,47 +26,29 @@ void main() {
     test('solo el equipo de IT puede recibir tickets', () {
       expect(_empleado(esPersonalIt: true).puedeRecibirTickets, isTrue);
       expect(_empleado(esPersonalIt: false).puedeRecibirTickets, isFalse);
-      expect(
-        _empleado(esPersonalIt: true).tipoLabel,
-        'Equipo de IT',
-      );
-      expect(
-        _empleado(esPersonalIt: false).tipoLabel,
-        'Empleado',
-      );
+      expect(_empleado(esPersonalIt: true).tipoLabel, 'Equipo de IT');
+      expect(_empleado(esPersonalIt: false).tipoLabel, 'Empleado');
     });
 
     test('empleados no IT solo pueden tener rol de solicitante', () {
       for (final rol in ['ADMIN_IT', 'TECNICO_IT', 'SOLICITANTE']) {
         expect(
-          rolPermitidoParaEmpleado(
-            esPersonalIt: true,
-            rol: rol,
-          ),
+          rolPermitidoParaEmpleado(esPersonalIt: true, rol: rol),
           isTrue,
           reason: 'Personal de IT puede tener $rol',
         );
       }
 
       expect(
-        rolPermitidoParaEmpleado(
-          esPersonalIt: false,
-          rol: 'SOLICITANTE',
-        ),
+        rolPermitidoParaEmpleado(esPersonalIt: false, rol: 'SOLICITANTE'),
         isTrue,
       );
       expect(
-        rolPermitidoParaEmpleado(
-          esPersonalIt: false,
-          rol: 'TECNICO_IT',
-        ),
+        rolPermitidoParaEmpleado(esPersonalIt: false, rol: 'TECNICO_IT'),
         isFalse,
       );
       expect(
-        rolPermitidoParaEmpleado(
-          esPersonalIt: false,
-          rol: 'ADMIN_IT',
-        ),
+        rolPermitidoParaEmpleado(esPersonalIt: false, rol: 'ADMIN_IT'),
         isFalse,
       );
     });

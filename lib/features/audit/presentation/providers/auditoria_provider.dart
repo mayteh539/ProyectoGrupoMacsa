@@ -13,10 +13,10 @@ final auditoriaRepositoryProvider = Provider<AuditoriaRepository>((ref) {
   );
 });
 
-final auditoriaProvider = AsyncNotifierProvider<
-  AuditoriaNotifier,
-  PagedResult<AuditoriaEvento>
->(AuditoriaNotifier.new);
+final auditoriaProvider =
+    AsyncNotifierProvider<AuditoriaNotifier, PagedResult<AuditoriaEvento>>(
+      AuditoriaNotifier.new,
+    );
 
 /// Estado de la vista de auditoria. Los filtros se conservan entre recargas
 /// para que la tabla no "salte" cuando se actualiza una pagina.

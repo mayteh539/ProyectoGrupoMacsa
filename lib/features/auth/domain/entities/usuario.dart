@@ -19,6 +19,10 @@ class Usuario {
     this.puesto,
     this.areaCentroCosto,
     this.esPersonalIt,
+    this.puedePausar = true,
+    this.puedeReanudar = true,
+    this.puedeReasignar = false,
+    this.puedeResolver = true,
   });
 
   final int idUsuario;
@@ -41,6 +45,13 @@ class Usuario {
   final String? areaCentroCosto;
   final bool? esPersonalIt;
 
+  /// Permisos operativos configurables por ADMIN_IT para los tecnicos.
+  /// Los valores por defecto replican la regla historica del backend.
+  final bool puedePausar;
+  final bool puedeReanudar;
+  final bool puedeReasignar;
+  final bool puedeResolver;
+
   bool get isAdmin => rol == AppRoles.admin;
   bool get isTecnico => rol == AppRoles.tecnico;
   bool get isSolicitante => rol == AppRoles.solicitante;
@@ -62,6 +73,13 @@ class Usuario {
   bool get puedeGestionarEquipos => isAdmin;
   bool get puedeGestionarUsuarios => isAdmin;
   bool get puedeGestionarEmpleados => isAdmin;
+
+  /// Operaciones de atencion: el administrador siempre puede; el tecnico
+  /// depende de los permisos que le configure ADMIN_IT.
+  bool get puedePausarTicket => isAdmin || puedePausar;
+  bool get puedeReanudarTicket => isAdmin || puedeReanudar;
+  bool get puedeReasignarTicket => isAdmin || puedeReasignar;
+  bool get puedeResolverTicket => isAdmin || puedeResolver;
 
   /// Exportar reportes: administrador y auditor.
   bool get puedeExportarReportes => isAdmin || isAuditor;

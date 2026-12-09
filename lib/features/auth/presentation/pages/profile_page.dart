@@ -416,8 +416,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         ),
                       ),
                       TextButton(
-                        onPressed: () =>
-                            ref.invalidate(loginHistoryProvider),
+                        onPressed: () => ref.invalidate(loginHistoryProvider),
                         child: const Text('Reintentar'),
                       ),
                     ],

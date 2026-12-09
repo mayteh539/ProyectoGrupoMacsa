@@ -30,22 +30,16 @@ void main() {
       final items = navItemsFor(user);
 
       expect(usesVerticalNavigation(user), isTrue);
-      expect(
-        items.map((item) => item.label).toList(),
-        [
-          'Tickets',
-          'Dashboard',
-          'Reportes',
-          'Equipos',
-          'Empleados',
-          'Auditoría',
-          'Perfil',
-        ],
-      );
-      expect(
-        items.map((item) => item.branch).toList(),
-        [0, 1, 2, 3, 4, 5, 6],
-      );
+      expect(items.map((item) => item.label).toList(), [
+        'Tickets',
+        'Dashboard',
+        'Reportes',
+        'Equipos',
+        'Empleados',
+        'Auditoría',
+        'Perfil',
+      ]);
+      expect(items.map((item) => item.branch).toList(), [0, 1, 2, 3, 4, 5, 6]);
     });
 
     test('tecnico usa barra inferior y solo ve tickets, equipos y perfil', () {
@@ -53,10 +47,11 @@ void main() {
       final items = navItemsFor(user);
 
       expect(usesVerticalNavigation(user), isFalse);
-      expect(
-        items.map((item) => item.label).toList(),
-        ['Tickets', 'Equipos', 'Perfil'],
-      );
+      expect(items.map((item) => item.label).toList(), [
+        'Tickets',
+        'Equipos',
+        'Perfil',
+      ]);
       expect(items.map((item) => item.branch).toList(), [0, 3, 6]);
     });
 

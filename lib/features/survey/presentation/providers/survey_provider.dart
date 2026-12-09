@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/models/upload_file.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../tickets/presentation/providers/tickets_provider.dart';
 import '../../data/datasources/survey_remote_datasource.dart';
@@ -28,6 +29,8 @@ class SurveyActions {
     required bool solucionoProblema,
     required int nivelSatisfaccion,
     String? comentarios,
+    String? categoria,
+    UploadFile? imagen,
   }) async {
     final encuesta = await _ref
         .read(surveyRepositoryProvider)
@@ -36,6 +39,8 @@ class SurveyActions {
           solucionoProblema: solucionoProblema,
           nivelSatisfaccion: nivelSatisfaccion,
           comentarios: comentarios,
+          categoria: categoria,
+          imagen: imagen,
         );
 
     _ref.invalidate(surveyByTicketProvider(idTicket));

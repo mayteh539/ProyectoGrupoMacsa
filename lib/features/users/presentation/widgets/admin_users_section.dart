@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/constants/roles.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../assets/domain/entities/equipo.dart';
 import '../../../assets/presentation/providers/assets_provider.dart';
@@ -292,6 +293,10 @@ class AdminUsersSection extends ConsumerWidget {
         editing?.idDepartamento ??
         (departamentos.isNotEmpty ? departamentos.first.idDepartamento : null);
     var activo = editing?.activo ?? true;
+    var puedePausar = editing?.puedePausar ?? true;
+    var puedeReanudar = editing?.puedeReanudar ?? true;
+    var puedeReasignar = editing?.puedeReasignar ?? false;
+    var puedeResolver = editing?.puedeResolver ?? true;
 
     final guardado = await showDialog<bool>(
       context: context,
@@ -306,6 +311,10 @@ class AdminUsersSection extends ConsumerWidget {
             final empleadoSeleccionado = empleados
                 .where((e) => e.idEmpleado == idEmpleado)
                 .firstOrNull;
+            final rolSeleccionado = roles
+                .where((rol) => rol.idRol == idRol)
+                .firstOrNull;
+            final esTecnico = rolSeleccionado?.nombre == AppRoles.tecnico;
 
             return AlertDialog(
               title: Text(editing == null ? 'Crear usuario' : 'Editar usuario'),
@@ -472,6 +481,96 @@ class AdminUsersSection extends ConsumerWidget {
                           validator: (value) =>
                               value == null ? 'Selecciona un rol' : null,
                         ),
+                        if (esTecnico) ...[
+                          const SizedBox(height: 16),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.admin_panel_settings_outlined,
+                                      size: 18,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Permisos operativos del tecnico',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Solo ADMIN_IT puede habilitar estas acciones.',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  title: const Text('Pausar tickets'),
+                                  subtitle: const Text(
+                                    'Registrar pausas con motivo.',
+                                  ),
+                                  value: puedePausar,
+                                  onChanged: (value) =>
+                                      setState(() => puedePausar = value),
+                                ),
+                                SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  title: const Text('Reanudar tickets'),
+                                  subtitle: const Text(
+                                    'Retomar la atencion pausada.',
+                                  ),
+                                  value: puedeReanudar,
+                                  onChanged: (value) =>
+                                      setState(() => puedeReanudar = value),
+                                ),
+                                SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  title: const Text('Reasignar tickets'),
+                                  subtitle: const Text(
+                                    'Cambiar el tecnico responsable.',
+                                  ),
+                                  value: puedeReasignar,
+                                  onChanged: (value) =>
+                                      setState(() => puedeReasignar = value),
+                                ),
+                                SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  title: const Text('Resolver tickets'),
+                                  subtitle: const Text(
+                                    'Marcar el ticket como resuelto.',
+                                  ),
+                                  value: puedeResolver,
+                                  onChanged: (value) =>
+                                      setState(() => puedeResolver = value),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 12),
                         DropdownButtonFormField<int>(
                           initialValue: idDepartamento,
@@ -552,6 +651,17 @@ class AdminUsersSection extends ConsumerWidget {
     } else {
       payload['activo'] = activo;
       if (password.text.isNotEmpty) payload['password'] = password.text;
+    }
+    final esRolTecnico =
+        roles.where((rol) => rol.idRol == idRol).firstOrNull?.nombre ==
+        AppRoles.tecnico;
+    if (esRolTecnico) {
+      payload['permisos'] = <String, bool>{
+        'puede_pausar': puedePausar,
+        'puede_reanudar': puedeReanudar,
+        'puede_reasignar': puedeReasignar,
+        'puede_resolver': puedeResolver,
+      };
     }
 
     disposeDialogControllers([nombre, usuario, password, correo, telefono]);

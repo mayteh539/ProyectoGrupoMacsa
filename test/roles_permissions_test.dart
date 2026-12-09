@@ -49,18 +49,21 @@ void main() {
       expect(user.puedeVerAuditoria, isFalse);
     });
 
-    test('tecnico ve equipos en solo lectura y no crea tickets ni reportes', () {
-      final user = _usuario('TECNICO_IT');
-      expect(user.isTecnico, isTrue);
-      expect(user.puedeCrearTicket, isFalse);
-      expect(user.puedeVerEquipos, isTrue);
-      expect(user.puedeGestionarEquipos, isFalse);
-      expect(user.puedeVerReportes, isFalse);
-      expect(user.puedeAsignarTicket, isFalse);
-      expect(user.puedeGestionarUsuarios, isFalse);
-      expect(user.puedeGestionarEmpleados, isFalse);
-      expect(user.puedeVerAuditoria, isFalse);
-    });
+    test(
+      'tecnico ve equipos en solo lectura y no crea tickets ni reportes',
+      () {
+        final user = _usuario('TECNICO_IT');
+        expect(user.isTecnico, isTrue);
+        expect(user.puedeCrearTicket, isFalse);
+        expect(user.puedeVerEquipos, isTrue);
+        expect(user.puedeGestionarEquipos, isFalse);
+        expect(user.puedeVerReportes, isFalse);
+        expect(user.puedeAsignarTicket, isFalse);
+        expect(user.puedeGestionarUsuarios, isFalse);
+        expect(user.puedeGestionarEmpleados, isFalse);
+        expect(user.puedeVerAuditoria, isFalse);
+      },
+    );
 
     test('administrador tiene control total', () {
       final user = _usuario('ADMIN_IT');

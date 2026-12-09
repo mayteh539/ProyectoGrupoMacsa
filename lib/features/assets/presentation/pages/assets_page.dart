@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/ticket_catalog.dart';
 import '../../../../core/providers/catalogs_provider.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -65,7 +66,7 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
         return const Color(0xFFEF6C00);
       case 'DE_BAJA':
       case 'FUERA_DE_SERVICIO':
-        return const Color(0xFFC62828);
+        return AppTheme.danger;
       default:
         return const Color(0xFF546E7A);
     }
@@ -314,16 +315,19 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
   }
 
   Widget _statusChip(BuildContext context, Equipo equipo) {
+    final color = _statusColor(equipo.estadoOperativo);
+    final esAlerta = color == AppTheme.danger;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: _statusColor(equipo.estadoOperativo).withValues(alpha: 0.12),
+        color: esAlerta ? AppTheme.dangerSoft : color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
+        border: esAlerta ? Border.all(color: AppTheme.dangerBorder) : null,
       ),
       child: Text(
         _statusLabel(equipo.estadoOperativo),
         style: TextStyle(
-          color: _statusColor(equipo.estadoOperativo),
+          color: color,
           fontSize: 11,
           fontWeight: FontWeight.w700,
         ),

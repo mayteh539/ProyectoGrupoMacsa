@@ -8,6 +8,8 @@ class Encuesta {
     required this.nivelSatisfaccion,
     required this.fechaRespuesta,
     this.comentarios,
+    this.categoria,
+    this.fotoUrl,
   });
 
   final int idEncuesta;
@@ -17,6 +19,8 @@ class Encuesta {
   final bool solucionoProblema;
   final int nivelSatisfaccion;
   final String? comentarios;
+  final String? categoria;
+  final String? fotoUrl;
   final String fechaRespuesta;
 
   String get satisfaccionLabel {

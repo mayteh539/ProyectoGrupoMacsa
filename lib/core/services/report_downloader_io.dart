@@ -14,7 +14,8 @@ Future<String> saveReportBytes(
   final Directory directory;
   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
     directory =
-        await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+        await getDownloadsDirectory() ??
+        await getApplicationDocumentsDirectory();
   } else {
     directory = await getApplicationDocumentsDirectory();
   }

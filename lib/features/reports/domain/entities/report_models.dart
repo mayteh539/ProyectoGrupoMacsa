@@ -203,8 +203,9 @@ class ReportFilter {
           : (departamentoNombre ?? this.departamentoNombre),
       prioridad: clearPrioridad ? null : (prioridad ?? this.prioridad),
       idTecnico: clearTecnico ? null : (idTecnico ?? this.idTecnico),
-      tecnicoNombre:
-          clearTecnico ? null : (tecnicoNombre ?? this.tecnicoNombre),
+      tecnicoNombre: clearTecnico
+          ? null
+          : (tecnicoNombre ?? this.tecnicoNombre),
     );
   }
 }
@@ -255,7 +256,10 @@ class ReportSnapshot {
           (totalesPorEstado[ticket.estado] ?? 0) + 1;
     }
     final estados = totalesPorEstado.keys.toList();
-    final prioridades = _countBy(tickets, (ticket) => ticket.prioridad).keys.toList();
+    final prioridades = _countBy(
+      tickets,
+      (ticket) => ticket.prioridad,
+    ).keys.toList();
 
     final encuestas = tickets
         .where((ticket) => ticket.nivelSatisfaccion != null)
@@ -263,9 +267,9 @@ class ReportSnapshot {
     final promedioSatisfaccion = encuestas.isEmpty
         ? null
         : encuestas
-                .map((ticket) => ticket.nivelSatisfaccion!)
-                .reduce((a, b) => a + b) /
-            encuestas.length;
+                  .map((ticket) => ticket.nivelSatisfaccion!)
+                  .reduce((a, b) => a + b) /
+              encuestas.length;
     final resueltosConTiempo = tickets
         .where(
           (ticket) =>
@@ -276,9 +280,9 @@ class ReportSnapshot {
     final promedioMinutos = resueltosConTiempo.isEmpty
         ? null
         : resueltosConTiempo
-                .map((ticket) => ticket.minutosResolucion!)
-                .reduce((a, b) => a + b) /
-            resueltosConTiempo.length;
+                  .map((ticket) => ticket.minutosResolucion!)
+                  .reduce((a, b) => a + b) /
+              resueltosConTiempo.length;
 
     final now = DateTime.now();
     final hoy = DateTime(now.year, now.month, now.day);
@@ -306,16 +310,20 @@ class ReportSnapshot {
       satisfaccion: SatisfactionSummary(
         totalEncuestas: encuestas.length,
         promedioSatisfaccion: promedioSatisfaccion,
-        solucionados:
-            tickets.where((ticket) => ticket.solucionoProblema == true).length,
-        noSolucionados:
-            tickets.where((ticket) => ticket.solucionoProblema == false).length,
+        solucionados: tickets
+            .where((ticket) => ticket.solucionoProblema == true)
+            .length,
+        noSolucionados: tickets
+            .where((ticket) => ticket.solucionoProblema == false)
+            .length,
         distribucion: _sortedCounts(
-          _countBy(
-            encuestas,
-            (ticket) => '${ticket.nivelSatisfaccion}',
-            const ['1', '2', '3', '4', '5'],
-          ),
+          _countBy(encuestas, (ticket) => '${ticket.nivelSatisfaccion}', const [
+            '1',
+            '2',
+            '3',
+            '4',
+            '5',
+          ]),
         ),
       ),
       resumen: DashboardSummary(
@@ -357,7 +365,9 @@ class ReportSnapshot {
     String Function(Ticket) keyOf, [
     List<String>? keys,
   ]) {
-    final counts = <String, int>{for (final key in keys ?? const <String>[]) key: 0};
+    final counts = <String, int>{
+      for (final key in keys ?? const <String>[]) key: 0,
+    };
     for (final ticket in tickets) {
       final key = keyOf(ticket);
       counts[key] = (counts[key] ?? 0) + 1;
@@ -455,7 +465,8 @@ class ReportSnapshot {
     }
     final items = groups.entries.map((entry) {
       final first = entry.value.first;
-      final promedio = entry.value
+      final promedio =
+          entry.value
               .map((ticket) => ticket.minutosResolucion!)
               .reduce((a, b) => a + b) /
           entry.value.length;

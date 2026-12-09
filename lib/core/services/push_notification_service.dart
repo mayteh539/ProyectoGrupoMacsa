@@ -18,8 +18,7 @@ import 'notification_service.dart';
 class PushNotificationService {
   PushNotificationService._();
 
-  static final PushNotificationService instance =
-      PushNotificationService._();
+  static final PushNotificationService instance = PushNotificationService._();
 
   bool _initialized = false;
 
@@ -82,10 +81,12 @@ class PushNotificationService {
 
   void _onForegroundMessage(RemoteMessage message) {
     final data = message.data;
-    final title = message.notification?.title ??
+    final title =
+        message.notification?.title ??
         data['titulo']?.toString() ??
         'Nuevo ticket';
-    final body = message.notification?.body ??
+    final body =
+        message.notification?.body ??
         data['mensaje']?.toString() ??
         'Actualizacion de ticket';
 
@@ -114,10 +115,12 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     }
     final data = message.data;
     await NotificationService.instance.showTicketAlert(
-      title: message.notification?.title ??
+      title:
+          message.notification?.title ??
           data['titulo']?.toString() ??
           'Nuevo ticket',
-      body: message.notification?.body ??
+      body:
+          message.notification?.body ??
           data['mensaje']?.toString() ??
           'Actualizacion de ticket',
       key: data['alert_key']?.toString() ?? message.messageId,

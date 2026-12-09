@@ -285,29 +285,25 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         ),
         actions: [
           if (esMovil) ...[
-            IconButton(
+            AppHeaderActionButton(
               tooltip: 'Exportar a Excel',
+              compact: true,
               onPressed: _exporting
                   ? null
                   : () => _export(ReportFileType.excel),
-              icon: const Icon(Icons.table_view_rounded, size: 20),
-              color: Theme.of(context).colorScheme.primary,
-              constraints: const BoxConstraints.tightFor(width: 40, height: 48),
-              padding: EdgeInsets.zero,
-              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.table_view_rounded, size: 19),
             ),
-            IconButton(
+            const SizedBox(width: 6),
+            AppHeaderActionButton(
               tooltip: 'Exportar a PDF',
+              compact: true,
               onPressed: _exporting ? null : () => _export(ReportFileType.pdf),
-              icon: const Icon(Icons.picture_as_pdf_rounded, size: 20),
-              color: Theme.of(context).colorScheme.primary,
-              constraints: const BoxConstraints.tightFor(width: 40, height: 48),
-              padding: EdgeInsets.zero,
-              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.picture_as_pdf_rounded, size: 19),
             ),
+            const SizedBox(width: 6),
           ] else ...[
             Padding(
-              padding: const EdgeInsets.only(right: 4),
+              padding: const EdgeInsets.only(right: 8),
               child: FilledButton.icon(
                 onPressed: _exporting
                     ? null
@@ -316,21 +312,21 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                 label: const Text('Excel'),
                 style: FilledButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: FilledButton.icon(
+              padding: const EdgeInsets.only(right: 8),
+              child: OutlinedButton.icon(
                 onPressed: _exporting
                     ? null
                     : () => _export(ReportFileType.pdf),
                 icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
                 label: const Text('PDF'),
-                style: FilledButton.styleFrom(
+                style: OutlinedButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
               ),
             ),
@@ -1483,11 +1479,13 @@ class _SatisfactionStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final esAlerta = color == AppTheme.danger;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
+        color: esAlerta ? AppTheme.dangerSoft : color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(12),
+        border: esAlerta ? Border.all(color: AppTheme.dangerBorder) : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

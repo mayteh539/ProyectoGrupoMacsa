@@ -57,7 +57,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (location == '/equipos' && !(user?.puedeVerEquipos ?? false)) {
         return '/tickets';
       }
-      if (location == '/empleados' && !(user?.puedeGestionarEmpleados ?? false)) {
+      if (location == '/empleados' &&
+          !(user?.puedeGestionarEmpleados ?? false)) {
         return '/tickets';
       }
       if (location == '/auditoria' && !(user?.puedeVerAuditoria ?? false)) {

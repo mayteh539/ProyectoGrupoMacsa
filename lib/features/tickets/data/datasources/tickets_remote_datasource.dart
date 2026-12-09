@@ -52,9 +52,7 @@ class TicketsRemoteDataSource {
     try {
       final response = await _client.get('/tickets/$raw');
       if (response is Map && response.containsKey('ticket')) {
-        return TicketDetailModel.fromJson(
-          Map<String, dynamic>.from(response),
-        );
+        return TicketDetailModel.fromJson(Map<String, dynamic>.from(response));
       }
     } catch (_) {
       // Si la ruta directa por folio no responde el detalle, continuamos con la busqueda

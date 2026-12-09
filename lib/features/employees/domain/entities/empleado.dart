@@ -61,7 +61,5 @@ bool rolPermitidoParaEmpleado({
   required bool esPersonalIt,
   required String rol,
 }) {
-  return esPersonalIt ||
-      rol == AppRoles.solicitante ||
-      rol == AppRoles.auditor;
+  return esPersonalIt || rol == AppRoles.solicitante || rol == AppRoles.auditor;
 }

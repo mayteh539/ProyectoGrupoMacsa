@@ -1,12 +1,13 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_exception.dart';
+import '../../../../core/services/image_upload_validator.dart';
 import '../../../../core/services/photo_picker_service.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/app_network_image.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/domain/entities/usuario.dart';
@@ -276,6 +277,207 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
     disposeDialogControllers([observacion]);
   }
 
+  Future<void> _pause(Ticket ticket) async {
+    final motivo = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Pausar atencion'),
+        content: SizedBox(
+          width: responsiveDialogWidth(dialogContext),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'El tiempo en pausa no se contara como trabajo efectivo. '
+                'Indica el motivo para reiniciar despues.',
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: motivo,
+                autofocus: true,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 500,
+                decoration: const InputDecoration(
+                  labelText: 'Motivo de la pausa *',
+                  alignLabelWithHint: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            icon: const Icon(Icons.pause_rounded),
+            label: const Text('Pausar'),
+          ),
+        ],
+      ),
+    );
+
+    final text = motivo.text.trim();
+    disposeDialogControllers([motivo]);
+    if (confirmed != true) return;
+    if (text.length < 3) {
+      _notify('Indica el motivo de la pausa', error: true);
+      return;
+    }
+
+    try {
+      await _run(
+        () => ref.read(ticketActionsProvider).pause(ticket.idTicket, text),
+      );
+      _notify('Atencion pausada');
+    } catch (error) {
+      _notify(error.toString(), error: true);
+    }
+  }
+
+  Future<void> _resume(Ticket ticket) async {
+    final observacion = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reanudar atencion'),
+        content: SizedBox(
+          width: responsiveDialogWidth(dialogContext),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'El ticket ${ticket.folio} volvera a contar tiempo de trabajo.',
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: observacion,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 500,
+                decoration: const InputDecoration(
+                  labelText: 'Observacion (opcional)',
+                  alignLabelWithHint: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text('Reanudar'),
+          ),
+        ],
+      ),
+    );
+
+    final text = observacion.text.trim();
+    disposeDialogControllers([observacion]);
+    if (confirmed != true) return;
+
+    try {
+      await _run(
+        () => ref
+            .read(ticketActionsProvider)
+            .resume(ticket.idTicket, observacion: text),
+      );
+      _notify('Atencion reanudada');
+    } catch (error) {
+      _notify(error.toString(), error: true);
+    }
+  }
+
+  Future<void> _registerConformity(
+    Ticket ticket, {
+    required bool acepta,
+  }) async {
+    final motivo = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(acepta ? 'Confirmar solucion' : 'El problema persiste'),
+        content: SizedBox(
+          width: responsiveDialogWidth(dialogContext),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                acepta
+                    ? 'Confirmas que el problema del ticket ${ticket.folio} '
+                          'fue solucionado? El ticket se cerrara.'
+                    : 'El ticket ${ticket.folio} volvera a EN PROCESO para '
+                          'que el tecnico continue trabajando.',
+              ),
+              if (!acepta) ...[
+                const SizedBox(height: 16),
+                TextField(
+                  controller: motivo,
+                  autofocus: true,
+                  minLines: 2,
+                  maxLines: 4,
+                  maxLength: 500,
+                  decoration: const InputDecoration(
+                    labelText: '¿Que sigue fallando? *',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(acepta ? 'Si, confirmar' : 'Reabrir ticket'),
+          ),
+        ],
+      ),
+    );
+
+    final text = motivo.text.trim();
+    disposeDialogControllers([motivo]);
+    if (confirmed != true) return;
+    if (!acepta && text.length < 3) {
+      _notify('Indica que sigue fallando', error: true);
+      return;
+    }
+
+    try {
+      await _run(
+        () => ref
+            .read(ticketActionsProvider)
+            .registerConformity(
+              ticket.idTicket,
+              acepta ? 'ACEPTA' : 'RECHAZA',
+              motivo: acepta ? null : text,
+            ),
+      );
+      _notify(
+        acepta
+            ? 'Conformidad registrada. Ticket cerrado.'
+            : 'Ticket reabierto para continuar la atencion.',
+      );
+    } catch (error) {
+      _notify(error.toString(), error: true);
+    }
+  }
+
   Future<void> _addNote(Ticket ticket) async {
     final observacion = TextEditingController();
     final confirmed = await showDialog<bool>(
@@ -332,10 +534,18 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
     try {
       final imagen = await _photoPicker.pick(source);
       if (imagen == null) return;
+      final validationError = ImageUploadValidator.validate(imagen);
+      if (validationError != null) {
+        _notify(validationError, error: true);
+        return;
+      }
       await _run(
         () => ref
             .read(ticketActionsProvider)
-            .addAttachment(ticket.idTicket, imagen),
+            .addAttachment(
+              ticket.idTicket,
+              ImageUploadValidator.normalize(imagen),
+            ),
       );
       _notify('Evidencia adjuntada correctamente');
     } catch (error) {
@@ -367,15 +577,11 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
           children: [
             Positioned.fill(
               child: InteractiveViewer(
-                child: CachedNetworkImage(
-                  imageUrl: ApiClient.resolveMediaUrl(attachment.url),
+                child: AppNetworkImage(
+                  url: attachment.url,
                   fit: BoxFit.contain,
-                  errorWidget: (_, _, _) => const Center(
-                    child: Text(
-                      'No se pudo cargar la imagen',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
+                  backgroundColor: Colors.black,
+                  foregroundColor: Colors.white,
                 ),
               ),
             ),
@@ -468,6 +674,10 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
               onAttach: (source) =>
                   _addAttachment(detail.value!.ticket, source),
               onSurvey: () => _openSurvey(detail.value!.ticket),
+              onPause: () => _pause(detail.value!.ticket),
+              onResume: () => _resume(detail.value!.ticket),
+              onConformity: (acepta) =>
+                  _registerConformity(detail.value!.ticket, acepta: acepta),
             ),
     );
   }
@@ -534,6 +744,42 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             ),
           ),
         ),
+        if (ticket.estaEnPausa) ...[
+          const SizedBox(height: 16),
+          Card(
+            color: const Color(0xFFFFF8E1),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.pause_circle_outline_rounded),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Atencion en pausa',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          ticket.motivoPausa?.trim().isNotEmpty == true
+                              ? ticket.motivoPausa!.trim()
+                              : 'Sin motivo registrado',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         SectionCard(
           title: 'Informacion del ticket',
@@ -604,10 +850,107 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                   value: formatDuracion(ticket.minutosResolucion),
                   icon: Icons.timer_outlined,
                 ),
+              if (ticket.fechaInicioAtencion != null)
+                InfoRow(
+                  label: 'Inicio de atencion',
+                  value: formatFecha(ticket.fechaInicioAtencion),
+                  icon: Icons.play_circle_outline_rounded,
+                ),
+              if (ticket.minutosPausa > 0)
+                InfoRow(
+                  label: 'Tiempo en pausa',
+                  value: formatDuracion(ticket.minutosPausa),
+                  icon: Icons.pause_circle_outline_rounded,
+                ),
+              if (ticket.tiempoTrabajadoEfectivo != null)
+                InfoRow(
+                  label: 'Tiempo efectivo',
+                  value: formatDuracion(ticket.tiempoTrabajadoEfectivo),
+                  icon: Icons.av_timer_rounded,
+                ),
+              if (ticket.estaEnPausa)
+                InfoRow(
+                  label: 'Estado de atencion',
+                  value: 'En pausa desde ${formatFecha(ticket.fechaPausa)}',
+                  icon: Icons.pause_rounded,
+                ),
+              if (ticket.conformidad != null)
+                InfoRow(
+                  label: 'Conformidad',
+                  value: ticket.conformidadAceptada
+                      ? 'Aceptada por el solicitante'
+                      : 'Rechazada · el problema persiste',
+                  icon: Icons.verified_outlined,
+                ),
+              if (ticket.motivoRechazo?.trim().isNotEmpty == true)
+                InfoRow(
+                  label: 'Motivo del rechazo',
+                  value: ticket.motivoRechazo!.trim(),
+                  icon: Icons.report_problem_outlined,
+                ),
             ],
           ),
         ),
-        if (ticket.pendienteEncuesta && (user?.isSolicitante ?? false)) ...[
+        if (ticket.pendienteConformidad && (user?.isSolicitante ?? false)) ...[
+          const SizedBox(height: 16),
+          Card(
+            color: const Color(0xFFECFDF5),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.verified_outlined,
+                        color: Color(0xFF2E7D32),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Confirma la solucion del ticket',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'El tecnico marco el ticket como resuelto. Confirma si el '
+                    'problema quedo solucionado o si sigue ocurriendo.',
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: _busy
+                            ? null
+                            : () => _registerConformity(ticket, acepta: true),
+                        icon: const Icon(Icons.verified_rounded),
+                        label: const Text('Si, quedo resuelto'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _busy
+                            ? null
+                            : () => _registerConformity(ticket, acepta: false),
+                        icon: const Icon(Icons.report_problem_outlined),
+                        label: const Text('Sigue el problema'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (ticket.pendienteEncuesta &&
+            ticket.estado == 'CERRADO' &&
+            (user?.isSolicitante ?? false)) ...[
           const SizedBox(height: 16),
           Card(
             color: const Color(0xFFFFF8E1),
@@ -632,7 +975,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'El ticket fue resuelto. Responde la encuesta para cerrarlo.',
+                    'El ticket fue cerrado. Responde la encuesta para calificar la atencion.',
                   ),
                   const SizedBox(height: 12),
                   FilledButton.icon(
@@ -674,6 +1017,39 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                     ),
                   ],
                 ),
+                if (ticket.categoriaEncuesta?.trim().isNotEmpty == true) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.category_outlined,
+                        size: 18,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Categoria: ${ticket.categoriaEncuesta}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (ticket.rutaFotoEncuesta?.trim().isNotEmpty == true) ...[
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: AppNetworkImage(
+                      url: ticket.rutaFotoEncuesta!,
+                      height: 160,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      memCacheWidth: 900,
+                      backgroundColor: colorScheme.surfaceContainerHighest,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -684,7 +1060,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                       size: 18,
                       color: ticket.solucionoProblema == true
                           ? const Color(0xFF2E7D32)
-                          : const Color(0xFFC62828),
+                          : AppTheme.danger,
                     ),
                     const SizedBox(width: 6),
                     Expanded(
@@ -744,31 +1120,13 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
-                                  CachedNetworkImage(
-                                    imageUrl: ApiClient.resolveMediaUrl(
-                                      adjunto.url,
-                                    ),
+                                  AppNetworkImage(
+                                    url: adjunto.url,
                                     fit: BoxFit.cover,
-                                    placeholder: (_, _) => Container(
-                                      color:
-                                          colorScheme.surfaceContainerHighest,
-                                      child: const Center(
-                                        child: SizedBox(
-                                          width: 20,
-                                          height: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    errorWidget: (_, _, _) => Container(
-                                      color:
-                                          colorScheme.surfaceContainerHighest,
-                                      child: const Icon(
-                                        Icons.broken_image_outlined,
-                                      ),
-                                    ),
+                                    memCacheWidth: 324,
+                                    compactError: true,
+                                    backgroundColor:
+                                        colorScheme.surfaceContainerHighest,
                                   ),
                                   Positioned(
                                     left: 0,
@@ -829,6 +1187,9 @@ class _ActionBar extends StatelessWidget {
     required this.onNote,
     required this.onAttach,
     required this.onSurvey,
+    required this.onPause,
+    required this.onResume,
+    required this.onConformity,
   });
 
   final Ticket ticket;
@@ -839,6 +1200,9 @@ class _ActionBar extends StatelessWidget {
   final VoidCallback onNote;
   final ValueChanged<PhotoSource> onAttach;
   final VoidCallback onSurvey;
+  final VoidCallback onPause;
+  final VoidCallback onResume;
+  final ValueChanged<bool> onConformity;
 
   @override
   Widget build(BuildContext context) {
@@ -868,6 +1232,23 @@ class _ActionBar extends StatelessWidget {
           );
         }
         if (ticket.estado == 'EN_PROCESO') {
+          if (ticket.estaEnPausa) {
+            actions.add(
+              OutlinedButton.icon(
+                onPressed: busy ? null : onResume,
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('Reanudar'),
+              ),
+            );
+          } else {
+            actions.add(
+              OutlinedButton.icon(
+                onPressed: busy ? null : onPause,
+                icon: const Icon(Icons.pause_rounded),
+                label: const Text('Pausar'),
+              ),
+            );
+          }
           actions.add(
             OutlinedButton.icon(
               onPressed: busy
@@ -902,18 +1283,55 @@ class _ActionBar extends StatelessWidget {
             ),
           );
         } else if (ticket.estado == 'EN_PROCESO') {
+          if (ticket.estaEnPausa) {
+            if (user!.puedeReanudarTicket) {
+              actions.add(
+                FilledButton.icon(
+                  onPressed: busy ? null : onResume,
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Reanudar'),
+                ),
+              );
+            }
+          } else if (user!.puedePausarTicket) {
+            actions.add(
+              OutlinedButton.icon(
+                onPressed: busy ? null : onPause,
+                icon: const Icon(Icons.pause_rounded),
+                label: const Text('Pausar'),
+              ),
+            );
+          }
+          if (user!.puedeResolverTicket) {
+            actions.add(
+              FilledButton.icon(
+                onPressed: busy
+                    ? null
+                    : () => onStatus('RESUELTO', 'Marcar resuelto'),
+                icon: const Icon(Icons.task_alt_rounded),
+                label: const Text('Marcar resuelto'),
+              ),
+            );
+          }
+        }
+      } else if (user!.isSolicitante) {
+        if (ticket.pendienteConformidad) {
           actions.add(
             FilledButton.icon(
-              onPressed: busy
-                  ? null
-                  : () => onStatus('RESUELTO', 'Marcar resuelto'),
-              icon: const Icon(Icons.task_alt_rounded),
-              label: const Text('Marcar resuelto'),
+              onPressed: busy ? null : () => onConformity(true),
+              icon: const Icon(Icons.verified_rounded),
+              label: const Text('Confirmar solucion'),
+            ),
+          );
+          actions.add(
+            OutlinedButton.icon(
+              onPressed: busy ? null : () => onConformity(false),
+              icon: const Icon(Icons.report_problem_outlined),
+              label: const Text('Sigue el problema'),
             ),
           );
         }
-      } else if (user!.isSolicitante) {
-        if (ticket.pendienteEncuesta) {
+        if (ticket.pendienteEncuesta && ticket.estado == 'CERRADO') {
           actions.add(
             FilledButton.icon(
               onPressed: busy ? null : onSurvey,

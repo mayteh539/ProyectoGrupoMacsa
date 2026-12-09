@@ -30,11 +30,11 @@ class AppHeaderActionButton extends StatelessWidget {
       icon: icon,
       style: IconButton.styleFrom(
         backgroundColor: AppTheme.scaffoldBackground,
-        foregroundColor: AppTheme.ink,
+        foregroundColor: AppTheme.primary,
         disabledBackgroundColor: AppTheme.scaffoldBackground,
         disabledForegroundColor: AppTheme.inkMuted.withValues(alpha: 0.45),
-        hoverColor: AppTheme.primary.withValues(alpha: 0.07),
-        highlightColor: AppTheme.primary.withValues(alpha: 0.10),
+        hoverColor: AppTheme.accentTeal.withValues(alpha: 0.08),
+        highlightColor: AppTheme.accentTeal.withValues(alpha: 0.12),
         side: const BorderSide(color: AppTheme.border),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(10)),
@@ -318,9 +318,9 @@ class InfoRow extends StatelessWidget {
             child: Text(
               value,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: tabular ? kTabularFigures : null,
-                  ),
+                fontWeight: FontWeight.w600,
+                fontFeatures: tabular ? kTabularFigures : null,
+              ),
             ),
           ),
         ],

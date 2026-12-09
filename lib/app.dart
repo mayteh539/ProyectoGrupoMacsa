@@ -40,34 +40,24 @@ class _MacsaTicketsAppState extends ConsumerState<MacsaTicketsApp> {
         GlobalCupertinoLocalizations.delegate,
       ],
       routerConfig: router,
-      // Reloj global: vive por encima del Navigator para permanecer visible en
-      // todas las rutas (incluidos inicio de sesion y detalle de ticket).
-      // - Web/pantallas anchas: flota sobre el area de contenido, fuera del
-      //   menu lateral.
-      // - Android/pantallas angostas: se reserva una franja inferior debajo de
-      //   la barra de navegacion para que nunca tape tarjetas ni titulos.
+      // Barra superior global con la hora oficial de Honduras (UTC-6).
+      // Ocupa espacio real en el layout, por lo que nunca se superpone con el
+      // menu lateral, los titulos ni las tarjetas de ninguna ruta.
       builder: (context, child) {
         final content = child ?? const SizedBox.shrink();
-        final width = MediaQuery.sizeOf(context).width;
-
-        if (width >= 900) {
-          return Stack(
-            alignment: Alignment.topLeft,
-            fit: StackFit.expand,
-            children: [content, const FloatingHondurasClock()],
-          );
-        }
 
         return Column(
           children: [
+            const HondurasClockHeader(),
             Expanded(
+              // El encabezado ya respeto el safe area superior: se evita
+              // duplicar el margen de la barra de estado en las paginas.
               child: MediaQuery.removePadding(
                 context: context,
-                removeBottom: true,
+                removeTop: true,
                 child: content,
               ),
             ),
-            const HondurasClockFooter(),
           ],
         );
       },

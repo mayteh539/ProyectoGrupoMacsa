@@ -49,6 +49,41 @@ class PhotoPickerService {
     }
   }
 
+  /// Seleccion multiple desde la galeria (Web y movil).
+  ///
+  /// Devuelve solo archivos validos; los rechazados se informan aparte para
+  /// que la pantalla pueda mostrar el motivo sin perder el resto del lote.
+  Future<({List<UploadFile> validas, List<String> errores})> pickMultiple({
+    int max = 5,
+  }) async {
+    if (_picking) {
+      return (validas: const <UploadFile>[], errores: const <String>[]);
+    }
+
+    _picking = true;
+    try {
+      final picked = await _picker.pickMultiImage(
+        imageQuality: imageQuality,
+        maxWidth: maxWidth,
+        limit: max,
+      );
+      final validas = <UploadFile>[];
+      final errores = <String>[];
+      for (final file in picked) {
+        final upload = await _fromXFile(file);
+        final error = ImageUploadValidator.validate(upload);
+        if (error != null) {
+          errores.add('${upload.name}: $error');
+        } else {
+          validas.add(ImageUploadValidator.normalize(upload));
+        }
+      }
+      return (validas: validas, errores: errores);
+    } finally {
+      _picking = false;
+    }
+  }
+
   /// Recupera la imagen que Android conservo cuando el sistema destruyo la
   /// actividad durante la captura. Sin esto la siguiente carga parece "no
   /// hacer nada" hasta reiniciar la aplicacion.
@@ -57,7 +92,8 @@ class PhotoPickerService {
     try {
       final response = await _picker.retrieveLostData();
       if (response.isEmpty) return null;
-      final file = response.file ??
+      final file =
+          response.file ??
           (response.files != null && response.files!.isNotEmpty
               ? response.files!.first
               : null);
@@ -70,10 +106,8 @@ class PhotoPickerService {
 
   Future<UploadFile> _fromXFile(XFile picked) async {
     final bytes = await picked.readAsBytes();
-    final mime = ImageUploadValidator.detectMimeType(
-          bytes,
-          fileName: picked.name,
-        ) ??
+    final mime =
+        ImageUploadValidator.detectMimeType(bytes, fileName: picked.name) ??
         'application/octet-stream';
     return UploadFile(name: picked.name, bytes: bytes, mimeType: mime);
   }
@@ -81,7 +115,8 @@ class PhotoPickerService {
   /// Mensaje operativo, sin exponer excepciones tecnicas al usuario.
   static String errorMessage(Object error, PhotoSource source) {
     final detalle = error.toString().toLowerCase();
-    if (detalle.contains('already_active') || detalle.contains('already active')) {
+    if (detalle.contains('already_active') ||
+        detalle.contains('already active')) {
       return 'Ya hay una seleccion en curso. Espera un momento e intenta de nuevo.';
     }
     if (source == PhotoSource.camera &&

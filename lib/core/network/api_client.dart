@@ -88,10 +88,7 @@ class ApiClient {
         }
       });
 
-      final archivos = <UploadFile>[
-        ...images,
-        ?image,
-      ];
+      final archivos = <UploadFile>[...images, ?image];
       for (final archivo in archivos) {
         formData.files.add(
           MapEntry(

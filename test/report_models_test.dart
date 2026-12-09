@@ -21,8 +21,12 @@ Ticket _ticket({
     descripcionProblema: 'Descripcion $id',
     prioridad: prioridad,
     estado: estado,
-    fechaCreacion: '2026-03-0$id' 'T09:00:00.000Z',
-    fechaActualizacion: '2026-03-0$id' 'T10:00:00.000Z',
+    fechaCreacion:
+        '2026-03-0$id'
+        'T09:00:00.000Z',
+    fechaActualizacion:
+        '2026-03-0$id'
+        'T10:00:00.000Z',
     idSolicitante: idSolicitante,
     solicitante: 'Solicitante $idSolicitante',
     usuarioSolicitante: 'user$idSolicitante',
@@ -40,10 +44,13 @@ Ticket _ticket({
     tecnico: tecnico,
     minutosResolucion: minutosResolucion,
     nivelSatisfaccion: nivelSatisfaccion,
-    solucionoProblema:
-        nivelSatisfaccion == null ? null : nivelSatisfaccion >= 4,
-    fechaResolucion:
-        minutosResolucion == null ? null : '2026-03-0$id' 'T10:00:00.000Z',
+    solucionoProblema: nivelSatisfaccion == null
+        ? null
+        : nivelSatisfaccion >= 4,
+    fechaResolucion: minutosResolucion == null
+        ? null
+        : '2026-03-0$id'
+              'T10:00:00.000Z',
   );
 }
 
@@ -116,14 +123,33 @@ void main() {
     test('consolida totales, agrupaciones y resumen de los mismos tickets', () {
       final tickets = [
         _ticket(id: 1, estado: 'ABIERTO', prioridad: 'ALTA'),
-        _ticket(id: 2, estado: 'RESUELTO', prioridad: 'ALTA', tecnico: 'Ana',
-            minutosResolucion: 60, nivelSatisfaccion: 5),
-        _ticket(id: 3, estado: 'CERRADO', prioridad: 'BAJA', tecnico: 'Ana',
-            minutosResolucion: 120, nivelSatisfaccion: 4,
-            areaCentroCosto: 'Produccion'),
-        _ticket(id: 4, estado: 'ABIERTO', prioridad: 'ALTA', departamento: 'Redes',
-            equipo: 'Switch', idEquipo: 2, idSolicitante: 11,
-            areaCentroCosto: 'Produccion'),
+        _ticket(
+          id: 2,
+          estado: 'RESUELTO',
+          prioridad: 'ALTA',
+          tecnico: 'Ana',
+          minutosResolucion: 60,
+          nivelSatisfaccion: 5,
+        ),
+        _ticket(
+          id: 3,
+          estado: 'CERRADO',
+          prioridad: 'BAJA',
+          tecnico: 'Ana',
+          minutosResolucion: 120,
+          nivelSatisfaccion: 4,
+          areaCentroCosto: 'Produccion',
+        ),
+        _ticket(
+          id: 4,
+          estado: 'ABIERTO',
+          prioridad: 'ALTA',
+          departamento: 'Redes',
+          equipo: 'Switch',
+          idEquipo: 2,
+          idSolicitante: 11,
+          areaCentroCosto: 'Produccion',
+        ),
       ];
 
       final snapshot = ReportSnapshot.fromTickets(tickets);
@@ -146,9 +172,14 @@ void main() {
 
       expect(snapshot.porPrioridad.first.clave, 'ALTA');
       expect(snapshot.porPrioridad.first.total, 3);
-      expect(snapshot.porDepartamento.map((e) => e.clave), containsAll(['Sistemas', 'Redes']));
-      expect(snapshot.porCentroCosto.map((e) => e.clave),
-          containsAll(['Administracion', 'Produccion']));
+      expect(
+        snapshot.porDepartamento.map((e) => e.clave),
+        containsAll(['Sistemas', 'Redes']),
+      );
+      expect(
+        snapshot.porCentroCosto.map((e) => e.clave),
+        containsAll(['Administracion', 'Produccion']),
+      );
       expect(snapshot.porCentroCosto.first.total, 2);
       expect(snapshot.topEquipos.first.nombreEquipo, 'Laptop');
       expect(snapshot.topEquipos.first.totalTickets, 3);
@@ -167,7 +198,10 @@ void main() {
       expect(snapshot.tiemposResolucion, isEmpty);
       expect(snapshot.resumen.promedioMinutosResolucion, isNull);
       expect(snapshot.satisfaccion.promedioSatisfaccion, isNull);
-      expect(snapshot.totalesPorEstado.values.every((total) => total == 0), isTrue);
+      expect(
+        snapshot.totalesPorEstado.values.every((total) => total == 0),
+        isTrue,
+      );
     });
   });
 }

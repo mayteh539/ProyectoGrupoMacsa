@@ -10,7 +10,9 @@ class AuditoriaRemoteDataSource {
 
   final ApiClient _client;
 
-  Future<PagedResult<AuditoriaEventoModel>> list(FiltrosAuditoria filtros) async {
+  Future<PagedResult<AuditoriaEventoModel>> list(
+    FiltrosAuditoria filtros,
+  ) async {
     final query = <String, dynamic>{
       'page': filtros.page,
       'limit': filtros.limit,

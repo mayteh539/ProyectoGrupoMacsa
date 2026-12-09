@@ -22,7 +22,8 @@ class TicketsRepositoryImpl implements TicketsRepository {
   }
 
   @override
-  Future<TicketDetail> getDetail(Object idOrFolio) => _remote.getDetail(idOrFolio);
+  Future<TicketDetail> getDetail(Object idOrFolio) =>
+      _remote.getDetail(idOrFolio);
 
   @override
   Future<TicketDetail> create({

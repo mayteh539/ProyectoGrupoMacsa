@@ -34,9 +34,8 @@ class AuthRemoteDataSource {
     return list
         .whereType<Map>()
         .map(
-          (item) => AccesoRecienteModel.fromJson(
-            Map<String, dynamic>.from(item),
-          ),
+          (item) =>
+              AccesoRecienteModel.fromJson(Map<String, dynamic>.from(item)),
         )
         .toList();
   }

@@ -275,8 +275,7 @@ class _AuditoriaPageState extends ConsumerState<AuditoriaPage> {
                       if (resultado.data.isEmpty) {
                         return const EmptyState(
                           title: 'Sin eventos de auditoría',
-                          message:
-                              'No se encontraron acciones con los filtros actuales.',
+                          message: 'No se encontraron acciones con los filtros actuales.',
                           icon: Icons.history_toggle_off_outlined,
                         );
                       }
@@ -685,11 +684,7 @@ class _AuditoriaPageState extends ConsumerState<AuditoriaPage> {
   Widget _cabeceraFecha(DateTime fecha) {
     final estrecho = MediaQuery.sizeOf(context).width < 420;
     return Padding(
-      padding: EdgeInsets.only(
-        left: estrecho ? 52 : 60,
-        top: 12,
-        bottom: 6,
-      ),
+      padding: EdgeInsets.only(left: estrecho ? 52 : 60, top: 12, bottom: 6),
       child: Text(
         _etiquetaFecha(fecha),
         maxLines: 1,
@@ -866,10 +861,7 @@ class _InspectorPanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (motivo != null && motivo.trim().isNotEmpty)
-                InfoRow(
-                  label: 'Motivo / observación',
-                  value: motivo,
-                ),
+                InfoRow(label: 'Motivo / observación', value: motivo),
               InfoRow(
                 label: 'Eventos del registro',
                 value: '$delRegistro en la vista actual',

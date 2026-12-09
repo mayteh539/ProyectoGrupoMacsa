@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/ticket_catalog.dart';
 import '../../../../core/models/upload_file.dart';
 import '../../../../core/providers/catalogs_provider.dart';
+import '../../../../core/services/image_upload_validator.dart';
 import '../../../../core/services/photo_picker_service.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../assets/domain/entities/equipo.dart';
@@ -23,7 +26,6 @@ class CreateTicketPage extends ConsumerStatefulWidget {
 class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
   final _formKey = GlobalKey<FormState>();
   final _asuntoController = TextEditingController();
-  final _descripcionController = TextEditingController();
   final _comoOcurrioController = TextEditingController();
   final _photoPicker = PhotoPickerService();
 
@@ -35,14 +37,16 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
   Equipo? _equipoSeleccionado;
   int? _idCategoria;
   String? _prioridad;
-  UploadFile? _imagen;
-  String? _imagenNombre;
+  final List<UploadFile> _imagenes = <UploadFile>[];
   bool _enviando = false;
+
+  static const int _maxImagenes = 5;
 
   String? _selectedPrioridad() {
     final catalog = ref.read(ticketCatalogProvider).value;
     final opciones = catalog?.activePrioridades ?? const <CatalogOption>[];
-    if (_prioridad != null && opciones.any((item) => item.clave == _prioridad)) {
+    if (_prioridad != null &&
+        opciones.any((item) => item.clave == _prioridad)) {
       return _prioridad;
     }
     return catalog?.clavePrioridadPredeterminada;
@@ -64,6 +68,22 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
   void initState() {
     super.initState();
     _equipoController.addListener(_onEquipoTextChanged);
+    unawaited(_recuperarImagenPerdida());
+  }
+
+  /// Android puede destruir la actividad durante la captura. Si el sistema
+  /// conserva la foto, se recupera al volver para no perder la evidencia ni
+  /// dejar el selector bloqueado en cargas posteriores.
+  Future<void> _recuperarImagenPerdida() async {
+    final imagen = await _photoPicker.retrieveLost();
+    if (imagen == null || !mounted) return;
+    if (_imagenes.length >= _maxImagenes) return;
+    if (ImageUploadValidator.validate(imagen) != null) return;
+    setState(() {
+      _imagenes.add(ImageUploadValidator.normalize(imagen));
+    });
+    if (!mounted) return;
+    showAppSnackBar(context, 'Se recupero la ultima foto capturada.');
   }
 
   void _onEquipoTextChanged() {
@@ -107,18 +127,30 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
     _equipoController.dispose();
     _equipoFocusNode.dispose();
     _asuntoController.dispose();
-    _descripcionController.dispose();
     _comoOcurrioController.dispose();
     super.dispose();
   }
 
   Future<void> _pickImage(PhotoSource source) async {
+    if (_imagenes.length >= _maxImagenes) {
+      showAppSnackBar(
+        context,
+        'Puedes adjuntar hasta $_maxImagenes imagenes por ticket.',
+        error: true,
+      );
+      return;
+    }
     try {
       final imagen = await _photoPicker.pick(source);
       if (imagen == null || !mounted) return;
+      final validationError = ImageUploadValidator.validate(imagen);
+      if (validationError != null) {
+        if (!mounted) return;
+        showAppSnackBar(context, validationError, error: true);
+        return;
+      }
       setState(() {
-        _imagen = imagen;
-        _imagenNombre = imagen.name;
+        _imagenes.add(ImageUploadValidator.normalize(imagen));
       });
     } catch (error) {
       if (!mounted) return;
@@ -128,6 +160,39 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
         error: true,
       );
     }
+  }
+
+  Future<void> _pickImages() async {
+    final disponibles = _maxImagenes - _imagenes.length;
+    if (disponibles <= 0) {
+      showAppSnackBar(
+        context,
+        'Puedes adjuntar hasta $_maxImagenes imagenes por ticket.',
+        error: true,
+      );
+      return;
+    }
+    try {
+      final resultado = await _photoPicker.pickMultiple(max: disponibles);
+      if (!mounted) return;
+      if (resultado.validas.isNotEmpty) {
+        setState(() => _imagenes.addAll(resultado.validas));
+      }
+      if (resultado.errores.isNotEmpty) {
+        showAppSnackBar(context, resultado.errores.first, error: true);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        PhotoPickerService.errorMessage(error, PhotoSource.gallery),
+        error: true,
+      );
+    }
+  }
+
+  void _removeImage(int index) {
+    setState(() => _imagenes.removeAt(index));
   }
 
   Future<void> _submit() async {
@@ -153,10 +218,10 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
             idEquipo: _idEquipo!,
             idCategoria: _idCategoria!,
             asunto: _asuntoController.text.trim(),
-            descripcionProblema: _descripcionController.text.trim(),
+            descripcionProblema: '',
             prioridad: _selectedPrioridad() ?? '',
             comoOcurrio: _comoOcurrioController.text,
-            imagen: _imagen,
+            imagenes: List<UploadFile>.unmodifiable(_imagenes),
           );
       ref.invalidate(ticketsProvider);
       ref.invalidate(ticketSummaryProvider);
@@ -415,26 +480,6 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                           ),
                           const SizedBox(height: 8),
                           TextFormField(
-                            controller: _descripcionController,
-                            textCapitalization: TextCapitalization.sentences,
-                            minLines: 4,
-                            maxLines: 8,
-                            maxLength: 2000,
-                            decoration: const InputDecoration(
-                              labelText: 'Descripcion del problema *',
-                              hintText:
-                                  'Que ocurre, desde cuando, a quien afecta...',
-                              alignLabelWithHint: true,
-                            ),
-                            validator: (value) {
-                              if (value == null || value.trim().length < 10) {
-                                return 'Describe el problema (minimo 10 caracteres)';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 8),
-                          TextFormField(
                             controller: _comoOcurrioController,
                             textCapitalization: TextCapitalization.sentences,
                             minLines: 2,
@@ -466,51 +511,71 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Adjunta una foto del equipo o del error (JPG, PNG o WEBP, max 5 MB).',
+                            'Adjunta hasta $_maxImagenes fotos del equipo o del error (JPG, PNG o WEBP, max 5 MB cada una).',
                             style: textTheme.bodySmall?.copyWith(
                               color: Theme.of(context)
                                   .colorScheme
                                   .onSurfaceVariant,
                             ),
                           ),
+                          if (_imagenes.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            for (var i = 0; i < _imagenes.length; i++)
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                leading: const Icon(Icons.image_outlined),
+                                title: Text(
+                                  _imagenes[i].name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  '${(_imagenes[i].sizeBytes / 1024).toStringAsFixed(0)} KB',
+                                ),
+                                trailing: IconButton(
+                                  tooltip: 'Quitar',
+                                  onPressed: () => _removeImage(i),
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                  ),
+                                ),
+                              ),
+                          ],
                           const SizedBox(height: 12),
-                          if (_imagenNombre != null)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.image_outlined),
-                              title: Text(
-                                _imagenNombre!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              trailing: IconButton(
-                                tooltip: 'Quitar',
-                                onPressed: () => setState(() {
-                                  _imagen = null;
-                                  _imagenNombre = null;
-                                }),
-                                icon: const Icon(Icons.delete_outline_rounded),
-                              ),
-                            ),
                           Wrap(
                             spacing: 12,
                             runSpacing: 8,
                             children: [
                               OutlinedButton.icon(
-                                onPressed: () =>
-                                    _pickImage(PhotoSource.gallery),
+                                onPressed: _imagenes.length >= _maxImagenes
+                                    ? null
+                                    : _pickImages,
                                 icon: const Icon(Icons.photo_library_outlined),
                                 label: const Text('Seleccionar de galeria'),
                               ),
                               if (PhotoPickerService.supportsCamera)
                                 OutlinedButton.icon(
-                                  onPressed: () =>
-                                      _pickImage(PhotoSource.camera),
+                                  onPressed: _imagenes.length >= _maxImagenes
+                                      ? null
+                                      : () => _pickImage(PhotoSource.camera),
                                   icon: const Icon(Icons.photo_camera_outlined),
                                   label: const Text('Tomar foto con camara'),
                                 ),
                             ],
                           ),
+                          if (_imagenes.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                '${_imagenes.length} de $_maxImagenes imagenes adjuntas',
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),

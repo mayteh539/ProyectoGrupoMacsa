@@ -22,13 +22,7 @@ final loginHistoryProvider = FutureProvider.autoDispose<List<AccesoReciente>>((
   return ref.watch(authRepositoryProvider).loginHistory();
 });
 
-enum AuthStatus {
-  initial,
-  checking,
-  authenticated,
-  unauthenticated,
-  failed,
-}
+enum AuthStatus { initial, checking, authenticated, unauthenticated, failed }
 
 class AuthState {
   const AuthState({

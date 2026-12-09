@@ -1328,7 +1328,7 @@ class _Acciones extends StatelessWidget {
           onPressed: empleado.activo ? () => onDelete(empleado) : null,
           icon: const Icon(Icons.delete_outline_rounded, size: 18),
           style: IconButton.styleFrom(
-            foregroundColor: const Color(0xFFB91C1C),
+            foregroundColor: AppTheme.danger,
             disabledForegroundColor: const Color(0xFFCBD5E1),
             minimumSize: const Size(32, 32),
             padding: EdgeInsets.zero,

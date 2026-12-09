@@ -7,8 +7,12 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../../../core/models/ticket_catalog.dart';
 import '../../domain/entities/report_models.dart';
 
-List<String> _estadosExportados(ReportSnapshot snapshot, TicketCatalog? catalog) =>
-    catalog?.activeEstados.map((item) => item.clave).toList() ?? snapshot.estados;
+List<String> _estadosExportados(
+  ReportSnapshot snapshot,
+  TicketCatalog? catalog,
+) =>
+    catalog?.activeEstados.map((item) => item.clave).toList() ??
+    snapshot.estados;
 
 List<String> _prioridadesExportadas(
   ReportSnapshot snapshot,
@@ -71,9 +75,7 @@ ReportFile buildExcelReport(
     verticalAlign: xls.VerticalAlign.Center,
   );
 
-  detail.appendRow(
-    _excelRow(_excelHeaders),
-  );
+  detail.appendRow(_excelRow(_excelHeaders));
   for (final ticket in snapshot.tickets) {
     detail.appendRow(
       _excelRow([
@@ -97,10 +99,11 @@ ReportFile buildExcelReport(
   }
   for (var column = 0; column < _excelHeaders.length; column++) {
     detail
-        .cell(
-          xls.CellIndex.indexByColumnRow(columnIndex: column, rowIndex: 0),
-        )
-        .cellStyle = headerStyle;
+            .cell(
+              xls.CellIndex.indexByColumnRow(columnIndex: column, rowIndex: 0),
+            )
+            .cellStyle =
+        headerStyle;
   }
   const widths = <double>[18, 14, 20, 20, 22, 22, 22, 12, 14, 42, 18];
   for (var column = 0; column < widths.length; column++) {
@@ -123,7 +126,9 @@ ReportFile buildExcelReport(
       DateFormat('dd/MM/yyyy HH:mm').format(emision),
     ]),
   );
-  summary.appendRow(_excelRow(['Total de tickets', '${snapshot.tickets.length}']));
+  summary.appendRow(
+    _excelRow(['Total de tickets', '${snapshot.tickets.length}']),
+  );
   summary.appendRow(const []);
   summary.appendRow(_excelRow(['FILTROS APLICADOS']));
   for (final linea in _filterLines(filter)) {
@@ -134,7 +139,10 @@ ReportFile buildExcelReport(
   summary.appendRow(_excelRow(['Estado', 'Total']));
   for (final entry in _estadosExportados(snapshot, catalog)) {
     summary.appendRow(
-      _excelRow([_estadoLabel(entry), '${snapshot.totalesPorEstado[entry] ?? 0}']),
+      _excelRow([
+        _estadoLabel(entry),
+        '${snapshot.totalesPorEstado[entry] ?? 0}',
+      ]),
     );
   }
   summary.appendRow(const []);
@@ -242,7 +250,10 @@ Future<ReportFile> buildPdfReport(
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
                   pw.Text('Emitido por: $responsable', style: labelStyle),
-                  pw.Text('Fecha de emisión: $generatedAtLabel', style: labelStyle),
+                  pw.Text(
+                    'Fecha de emisión: $generatedAtLabel',
+                    style: labelStyle,
+                  ),
                   pw.Text(
                     'Total de tickets: ${snapshot.tickets.length}',
                     style: labelStyle,
@@ -311,12 +322,12 @@ Future<ReportFile> buildPdfReport(
           headers: const ['Estado', 'Total'],
           data: [
             for (final estado in _estadosExportados(snapshot, catalog))
-              [_estadoLabel(estado), '${snapshot.totalesPorEstado[estado] ?? 0}'],
+              [
+                _estadoLabel(estado),
+                '${snapshot.totalesPorEstado[estado] ?? 0}',
+              ],
           ],
-          headerStyle: const pw.TextStyle(
-            fontSize: 9,
-            color: PdfColors.white,
-          ),
+          headerStyle: const pw.TextStyle(fontSize: 9, color: PdfColors.white),
           headerDecoration: const pw.BoxDecoration(color: PdfColors.blue800),
           cellStyle: const pw.TextStyle(fontSize: 9),
           cellPadding: const pw.EdgeInsets.all(5),
@@ -342,10 +353,7 @@ Future<ReportFile> buildPdfReport(
             for (final entry in snapshot.porCentroCosto)
               [entry.clave, '${entry.total}'],
           ],
-          headerStyle: const pw.TextStyle(
-            fontSize: 9,
-            color: PdfColors.white,
-          ),
+          headerStyle: const pw.TextStyle(fontSize: 9, color: PdfColors.white),
           headerDecoration: const pw.BoxDecoration(color: PdfColors.blue800),
           cellStyle: const pw.TextStyle(fontSize: 9),
           cellPadding: const pw.EdgeInsets.all(5),
@@ -441,7 +449,9 @@ List<String> _filterLines(ReportFilter filter) {
         : DateFormat('dd/MM/yyyy').format(filter.hasta!);
     lines.add('Rango de fechas: $desde - $hasta');
   }
-  if (filter.estado != null) lines.add('Estado: ${_estadoLabel(filter.estado!)}');
+  if (filter.estado != null) {
+    lines.add('Estado: ${_estadoLabel(filter.estado!)}');
+  }
   if (filter.prioridad != null) {
     lines.add('Prioridad: ${_prioridadLabel(filter.prioridad!)}');
   }
@@ -451,9 +461,7 @@ List<String> _filterLines(ReportFilter filter) {
     );
   }
   if (filter.idTecnico != null) {
-    lines.add(
-      'Técnico: ${filter.tecnicoNombre ?? 'ID ${filter.idTecnico}'}',
-    );
+    lines.add('Técnico: ${filter.tecnicoNombre ?? 'ID ${filter.idTecnico}'}');
   }
   if (lines.isEmpty) lines.add('Sin filtros: todos los tickets');
   return lines;

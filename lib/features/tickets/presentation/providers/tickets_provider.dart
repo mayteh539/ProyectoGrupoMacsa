@@ -27,22 +27,23 @@ const _terminadosEstados = <String>{'RESUELTO', 'CERRADO', 'CANCELADO'};
 
 extension TicketTabX on TicketTab {
   String get label => switch (this) {
-        TicketTab.todos => 'Todos',
-        TicketTab.pendientes => 'Pendientes',
-        TicketTab.enProceso => 'En proceso',
-        TicketTab.terminados => 'Terminados',
-      };
+    TicketTab.todos => 'Todos',
+    TicketTab.pendientes => 'Pendientes',
+    TicketTab.enProceso => 'En proceso',
+    TicketTab.terminados => 'Terminados',
+  };
 
   bool matches(Ticket ticket) => switch (this) {
-        TicketTab.todos => true,
-        TicketTab.pendientes => _pendientesEstados.contains(ticket.estado),
-        TicketTab.enProceso => ticket.estado == 'EN_PROCESO',
-        TicketTab.terminados => _terminadosEstados.contains(ticket.estado),
-      };
+    TicketTab.todos => true,
+    TicketTab.pendientes => _pendientesEstados.contains(ticket.estado),
+    TicketTab.enProceso => ticket.estado == 'EN_PROCESO',
+    TicketTab.terminados => _terminadosEstados.contains(ticket.estado),
+  };
 }
 
-final ticketTabProvider =
-    NotifierProvider<TicketTabNotifier, TicketTab>(TicketTabNotifier.new);
+final ticketTabProvider = NotifierProvider<TicketTabNotifier, TicketTab>(
+  TicketTabNotifier.new,
+);
 
 class TicketTabNotifier extends Notifier<TicketTab> {
   @override
@@ -165,7 +166,11 @@ class TicketsNotifier extends AsyncNotifier<TicketsPageData> {
 
     final result = await ref
         .read(ticketsRepositoryProvider)
-        .list(filter: _filterSinEstado(), page: current.page + 1, limit: _pageSize);
+        .list(
+          filter: _filterSinEstado(),
+          page: current.page + 1,
+          limit: _pageSize,
+        );
     final items = _aplicarPestana(result.data, ref.read(ticketTabProvider));
 
     state = AsyncData(
@@ -259,6 +264,32 @@ class TicketActions {
 
   Future<TicketDetail> addAttachment(int id, UploadFile imagen) async {
     final detail = await _repository.addAttachment(id, imagen);
+    _invalidate(id);
+    return detail;
+  }
+
+  Future<TicketDetail> pause(int id, String motivo) async {
+    final detail = await _repository.pause(id, motivo);
+    _invalidate(id);
+    return detail;
+  }
+
+  Future<TicketDetail> resume(int id, {String? observacion}) async {
+    final detail = await _repository.resume(id, observacion: observacion);
+    _invalidate(id);
+    return detail;
+  }
+
+  Future<TicketDetail> registerConformity(
+    int id,
+    String conformidad, {
+    String? motivo,
+  }) async {
+    final detail = await _repository.registerConformity(
+      id,
+      conformidad,
+      motivo: motivo,
+    );
     _invalidate(id);
     return detail;
   }

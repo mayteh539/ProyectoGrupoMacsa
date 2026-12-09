@@ -27,9 +27,7 @@ class EmpleadoModel extends Empleado {
       telefono: json['telefono'] as String?,
       fechaCreacion: json['fecha_creacion'] as String?,
       tieneUsuario: _toBool(json['tiene_usuario']),
-      idUsuario: json['id_usuario'] == null
-          ? null
-          : _toInt(json['id_usuario']),
+      idUsuario: json['id_usuario'] == null ? null : _toInt(json['id_usuario']),
     );
   }
 

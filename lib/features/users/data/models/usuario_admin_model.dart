@@ -20,9 +20,16 @@ class UsuarioAdminModel extends Usuario {
     super.puesto,
     super.areaCentroCosto,
     super.esPersonalIt,
+    super.puedePausar,
+    super.puedeReanudar,
+    super.puedeReasignar,
+    super.puedeResolver,
   });
 
   factory UsuarioAdminModel.fromJson(Map<String, dynamic> json) {
+    final permisos = json['permisos'] is Map
+        ? Map<String, dynamic>.from(json['permisos'] as Map)
+        : const <String, dynamic>{};
     return UsuarioAdminModel(
       idUsuario: _toInt(json['id_usuario']),
       nombreCompleto: json['nombre_completo'] as String? ?? '',
@@ -45,6 +52,18 @@ class UsuarioAdminModel extends Usuario {
       esPersonalIt: json['es_personal_it'] == null
           ? null
           : _toBool(json['es_personal_it']),
+      puedePausar: permisos['puede_pausar'] == null
+          ? true
+          : _toBool(permisos['puede_pausar']),
+      puedeReanudar: permisos['puede_reanudar'] == null
+          ? true
+          : _toBool(permisos['puede_reanudar']),
+      puedeReasignar: permisos['puede_reasignar'] == null
+          ? false
+          : _toBool(permisos['puede_reasignar']),
+      puedeResolver: permisos['puede_resolver'] == null
+          ? true
+          : _toBool(permisos['puede_resolver']),
     );
   }
 
