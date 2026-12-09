@@ -33,7 +33,9 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
       if (!mounted) return;
       _searchController.clear();
       ref.read(ticketFilterProvider.notifier).reset();
-      ref.read(ticketTabProvider.notifier).select(TicketTab.todos);
+      ref
+          .read(ticketBoardFilterProvider.notifier)
+          .select(TicketBoardFilter.todos);
     });
   }
 
@@ -55,7 +57,9 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
     _debounce?.cancel();
     _searchController.clear();
     ref.read(ticketFilterProvider.notifier).reset();
-    ref.read(ticketTabProvider.notifier).select(TicketTab.todos);
+    ref
+        .read(ticketBoardFilterProvider.notifier)
+        .select(TicketBoardFilter.todos);
   }
 
   Future<void> _openCreate() async {
@@ -119,6 +123,7 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
   @override
   Widget build(BuildContext context) {
     final tickets = ref.watch(ticketsProvider);
+    final boardFilter = ref.watch(ticketBoardFilterProvider);
     final user = ref.watch(authProvider).user;
     final puedeCrear = user?.puedeCrearTicket ?? false;
     final movil = MediaQuery.sizeOf(context).width < 600;
@@ -172,191 +177,188 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
           const NotificationsBell(),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final escritorio = constraints.maxWidth >= 1000;
-
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: escritorio
-                    ? Row(
-                        children: [
-                          const Expanded(child: _Tabs(compacto: false)),
-                          const SizedBox(width: 16),
-                          SizedBox(width: 320, child: _searchField()),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const _Tabs(compacto: true),
-                          const SizedBox(height: 8),
-                          _searchField(),
-                        ],
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // En telefonos angostos el buscador ocupa todo el ancho y el
+                // filtro baja para que ningun texto quede cortado.
+                if (constraints.maxWidth < 430) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _searchField(),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: SizedBox(
+                          width: 176,
+                          child: const _BoardFilterDropdown(),
+                        ),
                       ),
-              ),
-              Expanded(
-                child: tickets.when(
-                  loading: () =>
-                      const AppLoadingView(message: 'Cargando tickets...'),
-                  error: (error, _) => AppErrorView(
-                    message: error.toString(),
-                    onRetry: _recargar,
-                  ),
-                  data: (data) {
-                    if (data.items.isEmpty) {
-                      final filtro = ref.read(ticketFilterProvider);
-                      final pestana = ref.read(ticketTabProvider);
-                      final hayFiltros =
-                          (filtro.search?.trim().isNotEmpty ?? false) ||
-                          pestana != TicketTab.todos;
+                    ],
+                  );
+                }
 
-                      return EmptyState(
-                        title: 'Sin tickets',
-                        message: hayFiltros
-                            ? 'No hay tickets con los filtros seleccionados.'
-                            : 'Aun no hay tickets registrados. Crea el primero.',
-                        icon: Icons.confirmation_number_outlined,
-                        action: hayFiltros
-                            ? OutlinedButton.icon(
-                                onPressed: _limpiarFiltros,
-                                icon: const Icon(
-                                  Icons.filter_alt_off_rounded,
-                                  size: 18,
-                                ),
-                                label: const Text('Limpiar filtros'),
-                              )
-                            : puedeCrear
-                            ? FilledButton.icon(
-                                onPressed: _openCreate,
-                                icon: const Icon(Icons.add_rounded),
-                                label: const Text('Crear ticket'),
-                              )
-                            : null,
-                      );
-                    }
+                return Row(
+                  children: [
+                    Expanded(child: _searchField()),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      width: movil ? 146 : 176,
+                      child: const _BoardFilterDropdown(),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          Expanded(
+            child: tickets.when(
+              loading: () =>
+                  const AppLoadingView(message: 'Cargando tickets...'),
+              error: (error, _) =>
+                  AppErrorView(message: error.toString(), onRetry: _recargar),
+              data: (data) {
+                if (data.items.isEmpty) {
+                  final filtro = ref.read(ticketFilterProvider);
+                  final hayFiltros =
+                      (filtro.search?.trim().isNotEmpty ?? false) ||
+                      boardFilter != TicketBoardFilter.todos;
 
-                    return TicketsKanbanBoard(
-                      items: data.items,
-                      onOpen: _openDetail,
-                      hasMore: data.hasMore,
-                      total: data.total,
-                      onLoadMore: ref.read(ticketsProvider.notifier).loadMore,
-                      onRefresh: _recargar,
-                    );
-                  },
-                ),
-              ),
-            ],
-          );
-        },
+                  return EmptyState(
+                    title: 'Sin tickets',
+                    message: hayFiltros
+                        ? 'No hay tickets con los filtros seleccionados.'
+                        : 'Aun no hay tickets registrados. Crea el primero.',
+                    icon: Icons.confirmation_number_outlined,
+                    action: hayFiltros
+                        ? OutlinedButton.icon(
+                            onPressed: _limpiarFiltros,
+                            icon: const Icon(
+                              Icons.filter_alt_off_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('Limpiar filtros'),
+                          )
+                        : puedeCrear
+                        ? FilledButton.icon(
+                            onPressed: _openCreate,
+                            icon: const Icon(Icons.add_rounded),
+                            label: const Text('Crear ticket'),
+                          )
+                        : null,
+                  );
+                }
+
+                return TicketsKanbanBoard(
+                  items: data.items,
+                  filter: boardFilter,
+                  onOpen: _openDetail,
+                  hasMore: data.hasMore,
+                  total: data.total,
+                  onLoadMore: ref.read(ticketsProvider.notifier).loadMore,
+                  onRefresh: _recargar,
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _Tabs extends ConsumerWidget {
-  const _Tabs({required this.compacto});
-
-  final bool compacto;
+class _BoardFilterDropdown extends ConsumerWidget {
+  const _BoardFilterDropdown();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final seleccion = ref.watch(ticketTabProvider);
-    final resumen = ref.watch(ticketSummaryProvider).value;
+    final seleccion = ref.watch(ticketBoardFilterProvider);
 
-    final conteos = <TicketTab, int>{
-      TicketTab.todos: resumen?.total ?? 0,
-      TicketTab.pendientes:
-          (resumen?.abiertos ?? 0) + (resumen?.asignados ?? 0),
-      TicketTab.enProceso: resumen?.enProceso ?? 0,
-      TicketTab.terminados:
-          (resumen?.resueltos ?? 0) +
-          (resumen?.cerrados ?? 0) +
-          (resumen?.cancelados ?? 0),
-    };
-
-    final fila = Row(
-      mainAxisSize: compacto ? MainAxisSize.min : MainAxisSize.max,
-      children: [
-        for (final tab in TicketTab.values) ...[
-          if (tab != TicketTab.values.first) const SizedBox(width: 8),
-          _TabButton(
-            etiqueta: tab.label,
-            conteo: conteos[tab] ?? 0,
-            seleccionado: tab == seleccion,
-            onTap: () => ref.read(ticketTabProvider.notifier).select(tab),
+    return PopupMenuButton<TicketBoardFilter>(
+      tooltip: 'Filtrar tickets',
+      initialValue: seleccion,
+      padding: EdgeInsets.zero,
+      position: PopupMenuPosition.under,
+      onSelected: (value) =>
+          ref.read(ticketBoardFilterProvider.notifier).select(value),
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppTheme.border),
+      ),
+      itemBuilder: (context) => [
+        for (final opcion in TicketBoardFilter.values)
+          PopupMenuItem<TicketBoardFilter>(
+            value: opcion,
+            height: 42,
+            child: Row(
+              children: [
+                Icon(
+                  opcion == seleccion
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 18,
+                  color: opcion == seleccion
+                      ? AppTheme.accentTeal
+                      : AppTheme.secondary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    opcion.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: opcion == seleccion
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: AppTheme.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
       ],
-    );
-
-    if (compacto) {
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        // Margen derecho para que "Terminados" nunca quede pegado al borde.
-        padding: const EdgeInsets.only(right: 16),
-        child: fila,
-      );
-    }
-    return fila;
-  }
-}
-
-class _TabButton extends StatelessWidget {
-  const _TabButton({
-    required this.etiqueta,
-    required this.conteo,
-    required this.seleccionado,
-    required this.onTap,
-  });
-
-  final String etiqueta;
-  final int conteo;
-  final bool seleccionado;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 40,
-      child: OutlinedButton(
-        onPressed: onTap,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: seleccionado ? Colors.white : AppTheme.secondary,
-          backgroundColor: seleccionado ? AppTheme.primary : Colors.white,
-          side: BorderSide(
-            color: seleccionado ? AppTheme.primary : const Color(0xFFE2E8F0),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(10)),
-          ),
-          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(etiqueta),
+            const Icon(
+              Icons.filter_alt_outlined,
+              size: 18,
+              color: AppTheme.secondary,
+            ),
             const SizedBox(width: 7),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: seleccionado
-                    ? Colors.white.withValues(alpha: 0.2)
-                    : AppTheme.primary.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(999),
-              ),
+            Expanded(
               child: Text(
-                '$conteo',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: seleccionado ? Colors.white : AppTheme.primary,
+                seleccion.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.ink,
                 ),
               ),
+            ),
+            const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 20,
+              color: AppTheme.secondary,
             ),
           ],
         ),

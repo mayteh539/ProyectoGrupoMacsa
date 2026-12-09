@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macsa_tickets_app/features/tickets/domain/entities/ticket.dart';
+import 'package:macsa_tickets_app/features/tickets/presentation/providers/tickets_provider.dart';
 import 'package:macsa_tickets_app/features/tickets/presentation/widgets/tickets_kanban_board.dart';
 
 Ticket _ticket({
@@ -35,30 +36,53 @@ Ticket _ticket({
   );
 }
 
-Future<void> _pumpBoard(WidgetTester tester, Size size) async {
+List<Ticket> _tickets() => [
+  _ticket(
+    id: 1,
+    estado: 'ABIERTO',
+    asunto: 'Sin técnico asignado',
+    prioridad: 'BAJA',
+  ),
+  _ticket(
+    id: 2,
+    estado: 'EN_PROCESO',
+    asunto: 'Equipo en revisión',
+    prioridad: 'CRITICA',
+    tecnico: 'Ana López',
+  ),
+  _ticket(
+    id: 3,
+    estado: 'RESUELTO',
+    asunto: 'Ticket resuelto',
+    prioridad: 'ALTA',
+    tecnico: 'Carlos Ruiz',
+  ),
+  _ticket(
+    id: 4,
+    estado: 'CANCELADO',
+    asunto: 'Ticket cancelado',
+    prioridad: 'MEDIA',
+  ),
+];
+
+Future<void> _pumpBoard(
+  WidgetTester tester,
+  Size size, {
+  TicketBoardFilter filter = TicketBoardFilter.todos,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
 
-  final tickets = [
-    _ticket(id: 1, estado: 'ABIERTO', asunto: 'Sin técnico asignado'),
-    _ticket(
-      id: 2,
-      estado: 'EN_PROCESO',
-      asunto: 'Equipo en revisión',
-      prioridad: 'CRITICA',
-      tecnico: 'Ana López',
-    ),
-    _ticket(id: 3, estado: 'RESUELTO', asunto: 'Ticket resuelto'),
-    _ticket(id: 4, estado: 'CANCELADO', asunto: 'Ticket cancelado'),
-  ];
+  final tickets = _tickets();
 
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
         body: TicketsKanbanBoard(
           items: tickets,
+          filter: filter,
           onOpen: (_) {},
           hasMore: false,
           total: tickets.length,
@@ -73,17 +97,47 @@ Future<void> _pumpBoard(WidgetTester tester, Size size) async {
 
 void main() {
   group('tablero Kanban de tickets', () {
-    testWidgets('agrupa por estado y muestra el contador', (tester) async {
+    testWidgets('usa Pendiente y muestra las 4 columnas con su contador', (
+      tester,
+    ) async {
       await _pumpBoard(tester, const Size(1400, 900));
 
-      expect(find.text('Abierto'), findsOneWidget);
+      expect(find.text('Pendiente'), findsOneWidget);
       expect(find.text('En proceso'), findsOneWidget);
       expect(find.text('Resuelto'), findsOneWidget);
       expect(find.text('Cancelado'), findsOneWidget);
       expect(find.text('TCK-1'), findsOneWidget);
+      expect(find.text('Prioridad: Baja'), findsOneWidget);
+      expect(find.text('Prioridad: Media'), findsOneWidget);
+      expect(find.text('Prioridad: Alta'), findsOneWidget);
       expect(find.text('Prioridad: Crítica'), findsOneWidget);
       expect(find.text('Requiere asignación de técnico'), findsOneWidget);
       expect(find.text('4 ticket(s) en el tablero'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('filtra columnas visibles según la opción elegida', (
+      tester,
+    ) async {
+      await _pumpBoard(
+        tester,
+        const Size(1400, 900),
+        filter: TicketBoardFilter.resuelto,
+      );
+      expect(find.text('Resuelto'), findsOneWidget);
+      expect(find.text('Pendiente'), findsNothing);
+      expect(find.text('En proceso'), findsNothing);
+      expect(find.text('Cancelado'), findsNothing);
+
+      await _pumpBoard(
+        tester,
+        const Size(1400, 900),
+        filter: TicketBoardFilter.terminados,
+      );
+      expect(find.text('Resuelto'), findsOneWidget);
+      expect(find.text('Cancelado'), findsOneWidget);
+      expect(find.text('Pendiente'), findsNothing);
+      expect(find.text('En proceso'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -97,9 +151,22 @@ void main() {
         Size(480, 800),
       ]) {
         await _pumpBoard(tester, size);
-        expect(find.text('Abierto'), findsOneWidget);
+        expect(find.text('Pendiente'), findsOneWidget);
         expect(tester.takeException(), isNull, reason: 'tamaño $size');
       }
+    });
+
+    testWidgets('no desborda al filtrar una sola columna en móvil', (
+      tester,
+    ) async {
+      await _pumpBoard(
+        tester,
+        const Size(320, 640),
+        filter: TicketBoardFilter.cancelado,
+      );
+      expect(find.text('Cancelado'), findsOneWidget);
+      expect(find.text('Pendiente'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets(

@@ -17,39 +17,45 @@ final ticketsRepositoryProvider = Provider<TicketsRepository>((ref) {
   );
 });
 
-/// Agrupaciones visibles en la barra superior de Tickets.
+/// Opciones del unico filtro desplegable del tablero de Tickets.
 /// El backend sigue recibiendo estados concretos; el agrupamiento se aplica
 /// en cliente para no depender de valores especiales en la API.
-enum TicketTab { todos, pendientes, enProceso, terminados }
+enum TicketBoardFilter {
+  todos('Todos'),
+  pendiente('Pendiente'),
+  enProceso('En proceso'),
+  resuelto('Resuelto'),
+  cancelado('Cancelado'),
+  terminados('Terminados');
 
-const _pendientesEstados = <String>{'ABIERTO', 'ASIGNADO'};
-const _terminadosEstados = <String>{'RESUELTO', 'CERRADO', 'CANCELADO'};
+  const TicketBoardFilter(this.label);
 
-extension TicketTabX on TicketTab {
-  String get label => switch (this) {
-    TicketTab.todos => 'Todos',
-    TicketTab.pendientes => 'Pendientes',
-    TicketTab.enProceso => 'En proceso',
-    TicketTab.terminados => 'Terminados',
-  };
+  final String label;
 
   bool matches(Ticket ticket) => switch (this) {
-    TicketTab.todos => true,
-    TicketTab.pendientes => _pendientesEstados.contains(ticket.estado),
-    TicketTab.enProceso => ticket.estado == 'EN_PROCESO',
-    TicketTab.terminados => _terminadosEstados.contains(ticket.estado),
+    TicketBoardFilter.todos => true,
+    TicketBoardFilter.pendiente => _pendientesEstados.contains(ticket.estado),
+    TicketBoardFilter.enProceso => ticket.estado == 'EN_PROCESO',
+    TicketBoardFilter.resuelto => _resueltosEstados.contains(ticket.estado),
+    TicketBoardFilter.cancelado => ticket.estado == 'CANCELADO',
+    TicketBoardFilter.terminados => _terminadosEstados.contains(ticket.estado),
   };
 }
 
-final ticketTabProvider = NotifierProvider<TicketTabNotifier, TicketTab>(
-  TicketTabNotifier.new,
-);
+const _pendientesEstados = <String>{'ABIERTO', 'ASIGNADO'};
+const _resueltosEstados = <String>{'RESUELTO', 'CERRADO'};
+const _terminadosEstados = <String>{'RESUELTO', 'CERRADO', 'CANCELADO'};
 
-class TicketTabNotifier extends Notifier<TicketTab> {
+final ticketBoardFilterProvider =
+    NotifierProvider<TicketBoardFilterNotifier, TicketBoardFilter>(
+      TicketBoardFilterNotifier.new,
+    );
+
+class TicketBoardFilterNotifier extends Notifier<TicketBoardFilter> {
   @override
-  TicketTab build() => TicketTab.todos;
+  TicketBoardFilter build() => TicketBoardFilter.todos;
 
-  void select(TicketTab tab) => state = tab;
+  void select(TicketBoardFilter filter) => state = filter;
 }
 
 final ticketFilterProvider =
@@ -122,17 +128,17 @@ class TicketsNotifier extends AsyncNotifier<TicketsPageData> {
   TicketFilter _filterSinEstado() =>
       ref.read(ticketFilterProvider).copyWith(clearEstado: true);
 
-  List<Ticket> _aplicarPestana(List<Ticket> items, TicketTab tab) =>
-      items.where((ticket) => tab.matches(ticket)).toList();
+  List<Ticket> _aplicarFiltro(List<Ticket> items, TicketBoardFilter filter) =>
+      items.where(filter.matches).toList();
 
   @override
   Future<TicketsPageData> build() async {
     final filter = ref.watch(ticketFilterProvider).copyWith(clearEstado: true);
-    final tab = ref.watch(ticketTabProvider);
+    final boardFilter = ref.watch(ticketBoardFilterProvider);
     final result = await ref
         .read(ticketsRepositoryProvider)
         .list(filter: filter, page: 1, limit: _pageSize);
-    final items = _aplicarPestana(result.data, tab);
+    final items = _aplicarFiltro(result.data, boardFilter);
 
     return TicketsPageData(
       items: items,
@@ -144,11 +150,11 @@ class TicketsNotifier extends AsyncNotifier<TicketsPageData> {
 
   Future<void> refresh() async {
     final filter = _filterSinEstado();
-    final tab = ref.read(ticketTabProvider);
+    final boardFilter = ref.read(ticketBoardFilterProvider);
     final result = await ref
         .read(ticketsRepositoryProvider)
         .list(filter: filter, page: 1, limit: _pageSize);
-    final items = _aplicarPestana(result.data, tab);
+    final items = _aplicarFiltro(result.data, boardFilter);
 
     state = AsyncData(
       TicketsPageData(
@@ -171,7 +177,10 @@ class TicketsNotifier extends AsyncNotifier<TicketsPageData> {
           page: current.page + 1,
           limit: _pageSize,
         );
-    final items = _aplicarPestana(result.data, ref.read(ticketTabProvider));
+    final items = _aplicarFiltro(
+      result.data,
+      ref.read(ticketBoardFilterProvider),
+    );
 
     state = AsyncData(
       current.copyWith(

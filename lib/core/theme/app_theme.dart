@@ -24,6 +24,18 @@ class AppTheme {
   static const Color dangerSoft = Color(0xFFFEF2F2);
   static const Color dangerBorder = Color(0xFFFECACA);
 
+  // Etiquetas de prioridad: cada nivel usa fondo, borde y texto suaves para
+  // mantener la lectura sobria y distinguir prioridades sin saturar.
+  static const Color priorityLow = Color(0xFF047857);
+  static const Color priorityLowSoft = Color(0xFFECFDF5);
+  static const Color priorityLowBorder = Color(0xFFA7F3D0);
+  static const Color priorityMedium = Color(0xFFB45309);
+  static const Color priorityMediumSoft = Color(0xFFFFFBEB);
+  static const Color priorityMediumBorder = Color(0xFFFDE68A);
+  static const Color priorityHigh = Color(0xFFC2410C);
+  static const Color priorityHighSoft = Color(0xFFFFF7ED);
+  static const Color priorityHighBorder = Color(0xFFFED7AA);
+
   // Neutros de apoyo para texto, bordes y fondos secundarios.
   static const Color ink = Color(0xFF0F172A);
   static const Color inkMuted = Color(0xFF475569);

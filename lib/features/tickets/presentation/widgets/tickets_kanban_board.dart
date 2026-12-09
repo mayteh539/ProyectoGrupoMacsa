@@ -6,11 +6,12 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../domain/entities/ticket.dart';
+import '../providers/tickets_provider.dart';
 
 /// Columnas del tablero Kanban. Agrupan todos los estados que maneja la API
 /// para que ningun ticket quede fuera de la vista.
 enum _KanbanColumn {
-  abierto('Abierto', Icons.inbox_rounded, AppTheme.primary, {
+  pendiente('Pendiente', Icons.inbox_rounded, AppTheme.primary, {
     'ABIERTO',
     'ASIGNADO',
   }),
@@ -44,6 +45,7 @@ class TicketsKanbanBoard extends StatefulWidget {
   const TicketsKanbanBoard({
     super.key,
     required this.items,
+    required this.filter,
     required this.onOpen,
     required this.hasMore,
     required this.total,
@@ -52,6 +54,7 @@ class TicketsKanbanBoard extends StatefulWidget {
   });
 
   final List<Ticket> items;
+  final TicketBoardFilter filter;
   final ValueChanged<Ticket> onOpen;
   final bool hasMore;
   final int total;
@@ -72,6 +75,18 @@ class _TicketsKanbanBoardState extends State<TicketsKanbanBoard> {
     super.dispose();
   }
 
+  List<_KanbanColumn> get _columnasVisibles => switch (widget.filter) {
+    TicketBoardFilter.todos => _KanbanColumn.values,
+    TicketBoardFilter.pendiente => const [_KanbanColumn.pendiente],
+    TicketBoardFilter.enProceso => const [_KanbanColumn.enProceso],
+    TicketBoardFilter.resuelto => const [_KanbanColumn.resuelto],
+    TicketBoardFilter.cancelado => const [_KanbanColumn.cancelado],
+    TicketBoardFilter.terminados => const [
+      _KanbanColumn.resuelto,
+      _KanbanColumn.cancelado,
+    ],
+  };
+
   Map<_KanbanColumn, List<Ticket>> _agrupar() {
     final grupos = <_KanbanColumn, List<Ticket>>{
       for (final columna in _KanbanColumn.values) columna: <Ticket>[],
@@ -79,7 +94,7 @@ class _TicketsKanbanBoardState extends State<TicketsKanbanBoard> {
     for (final ticket in widget.items) {
       final columna = _KanbanColumn.values.firstWhere(
         (item) => item.contiene(ticket.estado),
-        orElse: () => _KanbanColumn.abierto,
+        orElse: () => _KanbanColumn.pendiente,
       );
       grupos[columna]!.add(ticket);
     }
@@ -102,25 +117,26 @@ class _TicketsKanbanBoardState extends State<TicketsKanbanBoard> {
   @override
   Widget build(BuildContext context) {
     final grupos = _agrupar();
+    final columnasVisibles = _columnasVisibles;
 
     return SafeArea(
       top: false,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final ancho = constraints.maxWidth;
-          final distribuir = ancho >= 1000;
+          final distribuir = ancho >= 1000 && columnasVisibles.length >= 4;
           final anchoColumna = ancho < 600
               ? (ancho - 32).clamp(260.0, 380.0)
-              : 320.0;
+              : 340.0;
 
           final columnas = <Widget>[
-            for (var i = 0; i < _KanbanColumn.values.length; i++) ...[
+            for (var i = 0; i < columnasVisibles.length; i++) ...[
               if (i > 0) const SizedBox(width: 12),
               if (distribuir)
                 Expanded(
                   child: _KanbanColumnView(
-                    columna: _KanbanColumn.values[i],
-                    tickets: grupos[_KanbanColumn.values[i]]!,
+                    columna: columnasVisibles[i],
+                    tickets: grupos[columnasVisibles[i]]!,
                     onOpen: widget.onOpen,
                     onLoadMore: _cargarMas,
                     onRefresh: widget.onRefresh,
@@ -130,8 +146,8 @@ class _TicketsKanbanBoardState extends State<TicketsKanbanBoard> {
                 SizedBox(
                   width: anchoColumna,
                   child: _KanbanColumnView(
-                    columna: _KanbanColumn.values[i],
-                    tickets: grupos[_KanbanColumn.values[i]]!,
+                    columna: columnasVisibles[i],
+                    tickets: grupos[columnasVisibles[i]]!,
                     onOpen: widget.onOpen,
                     onLoadMore: _cargarMas,
                     onRefresh: widget.onRefresh,
@@ -140,16 +156,18 @@ class _TicketsKanbanBoardState extends State<TicketsKanbanBoard> {
             ],
           ];
 
+          final fila = Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: columnas,
+          );
+
           return Column(
             children: [
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: distribuir
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: columnas,
-                        )
+                      ? fila
                       : Scrollbar(
                           controller: _horizontalController,
                           scrollbarOrientation: ScrollbarOrientation.bottom,
@@ -157,10 +175,7 @@ class _TicketsKanbanBoardState extends State<TicketsKanbanBoard> {
                             controller: _horizontalController,
                             scrollDirection: Axis.horizontal,
                             padding: const EdgeInsets.only(bottom: 8),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: columnas,
-                            ),
+                            child: fila,
                           ),
                         ),
                 ),
@@ -313,25 +328,14 @@ class _KanbanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final prioridad = _prioridadLabel(ticket.prioridad);
-    final destacada =
-        ticket.prioridad == 'ALTA' || ticket.prioridad == 'CRITICA';
-    final activo =
-        ticket.estado == 'ABIERTO' ||
-        ticket.estado == 'ASIGNADO' ||
-        ticket.estado == 'EN_PROCESO';
-    final sinAsignar = activo && ticket.idTecnicoAsignado == null;
-    final alerta = sinAsignar || destacada;
+    final sinAsignar = ticket.idTecnicoAsignado == null && !ticket.estaCerrado;
 
     return Material(
-      color: alerta ? AppTheme.dangerSoft : Colors.white,
+      color: Colors.white,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: alerta ? AppTheme.dangerBorder : AppTheme.border,
-          width: alerta ? 1.2 : 1,
-        ),
+        side: const BorderSide(color: AppTheme.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -345,10 +349,7 @@ class _KanbanCard extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  _FolioChip(folio: ticket.folio),
-                  _PrioridadChip(prioridad: prioridad, destacada: destacada),
-                ],
+                children: [_FolioChip(folio: ticket.folio)],
               ),
               if (sinAsignar) ...[
                 const SizedBox(height: 8),
@@ -377,7 +378,7 @@ class _KanbanCard extends StatelessWidget {
                 icon: Icons.support_agent_rounded,
                 label: 'Asignado',
                 value: ticket.tecnico ?? 'Sin asignar',
-                valueColor: sinAsignar ? AppTheme.danger : AppTheme.secondary,
+                valueColor: sinAsignar ? AppTheme.danger : AppTheme.ink,
               ),
               const SizedBox(height: 4),
               _KanbanMeta(
@@ -385,6 +386,8 @@ class _KanbanCard extends StatelessWidget {
                 label: 'Fecha',
                 value: formatFecha(ticket.fechaCreacion),
               ),
+              const SizedBox(height: 10),
+              _PrioridadChip(prioridad: ticket.prioridad),
             ],
           ),
         ),
@@ -435,35 +438,51 @@ class _FolioChip extends StatelessWidget {
 }
 
 class _PrioridadChip extends StatelessWidget {
-  const _PrioridadChip({required this.prioridad, required this.destacada});
+  const _PrioridadChip({required this.prioridad});
 
   final String prioridad;
-  final bool destacada;
 
   @override
   Widget build(BuildContext context) {
-    final color = destacada ? AppTheme.danger : AppTheme.accentTeal;
+    final (fondo, borde, texto) = switch (prioridad) {
+      'BAJA' => (
+        AppTheme.priorityLowSoft,
+        AppTheme.priorityLowBorder,
+        AppTheme.priorityLow,
+      ),
+      'MEDIA' => (
+        AppTheme.priorityMediumSoft,
+        AppTheme.priorityMediumBorder,
+        AppTheme.priorityMedium,
+      ),
+      'ALTA' => (
+        AppTheme.priorityHighSoft,
+        AppTheme.priorityHighBorder,
+        AppTheme.priorityHigh,
+      ),
+      'CRITICA' => (
+        AppTheme.dangerSoft,
+        AppTheme.dangerBorder,
+        AppTheme.danger,
+      ),
+      _ => (AppTheme.surfaceSubtle, AppTheme.border, AppTheme.secondary),
+    };
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: destacada
-            ? Colors.white.withValues(alpha: 0.72)
-            : color.withValues(alpha: 0.08),
+        color: fondo,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: destacada
-              ? AppTheme.dangerBorder
-              : color.withValues(alpha: 0.24),
-        ),
+        border: Border.all(color: borde),
       ),
       child: Text(
-        'Prioridad: $prioridad',
+        'Prioridad: ${_prioridadLabel(prioridad)}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: 10.5,
           fontWeight: FontWeight.w700,
-          color: color,
+          color: texto,
         ),
       ),
     );
@@ -478,7 +497,7 @@ class _AlertaAsignacion extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.65),
+        color: AppTheme.dangerSoft,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppTheme.dangerBorder),
       ),
