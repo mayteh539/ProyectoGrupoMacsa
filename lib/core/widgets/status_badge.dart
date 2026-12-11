@@ -32,17 +32,25 @@ class StatusBadge extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final catalog = ref.watch(ticketCatalogProvider).value;
-    final color =
-        catalogColor(catalog?.colorForEstado(estado)) ?? AppTheme.primary;
+    // "Resuelto" usa un morado suave y fijo para que el solicitante reconozca
+    // el aviso de confirmacion sin depender del catalogo del backend.
+    final resuelto = estado.toUpperCase() == 'RESUELTO';
+    final color = resuelto
+        ? AppTheme.resolved
+        : (catalogColor(catalog?.colorForEstado(estado)) ?? AppTheme.primary);
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 8 : 10,
         vertical: compact ? 3 : 5,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
+        color: resuelto ? AppTheme.resolvedSoft : color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.28)),
+        border: Border.all(
+          color: resuelto
+              ? AppTheme.resolvedBorder
+              : color.withValues(alpha: 0.28),
+        ),
       ),
       child: Text(
         catalog?.labelForEstado(estado) ?? labelFor(estado),

@@ -131,7 +131,7 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
   Widget _searchField() {
     final borde = OutlineInputBorder(
       borderRadius: const BorderRadius.all(Radius.circular(10)),
-      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      borderSide: const BorderSide(color: AppTheme.border),
     );
     final bordeActivo = OutlineInputBorder(
       borderRadius: const BorderRadius.all(Radius.circular(10)),
@@ -171,7 +171,7 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
           style: TextStyle(
             fontSize: movil ? 16 : 18,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF191C1E),
+            color: AppTheme.ink,
           ),
         ),
         if (total != null) ...[

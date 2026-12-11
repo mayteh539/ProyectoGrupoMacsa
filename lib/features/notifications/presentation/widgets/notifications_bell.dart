@@ -138,20 +138,29 @@ class NotificationsBell extends ConsumerWidget {
                         separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (context, index) {
                           final item = data.items[index];
+                          final resuelto = item.tipo.toUpperCase().contains(
+                            'RESUELTO',
+                          );
                           return ListTile(
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 8,
                               vertical: 6,
                             ),
                             leading: CircleAvatar(
-                              backgroundColor: item.leida
+                              backgroundColor: resuelto
+                                  ? AppTheme.resolvedSoft
+                                  : item.leida
                                   ? colorScheme.surfaceContainerHighest
                                   : colorScheme.primaryContainer,
                               child: Icon(
-                                item.esTicketCreado
+                                resuelto
+                                    ? Icons.mark_email_read_outlined
+                                    : item.esTicketCreado
                                     ? Icons.add_circle_outline_rounded
                                     : Icons.change_circle_outlined,
-                                color: item.leida
+                                color: resuelto
+                                    ? AppTheme.resolved
+                                    : item.leida
                                     ? colorScheme.onSurfaceVariant
                                     : colorScheme.onPrimaryContainer,
                               ),

@@ -211,7 +211,7 @@ class _GrupoTitulo extends StatelessWidget {
     final color = switch (grupo) {
       0 => AppTheme.primary,
       1 => AppTheme.accentTeal,
-      2 => AppTheme.accentBlue,
+      2 => AppTheme.resolved,
       3 => AppTheme.secondary,
       _ => AppTheme.secondary,
     };
@@ -588,14 +588,17 @@ class _EstadoChip extends StatelessWidget {
     final color = switch (estado) {
       'ABIERTO' || 'ASIGNADO' => AppTheme.primary,
       'EN_PROCESO' => AppTheme.accentTeal,
-      'RESUELTO' || 'CERRADO' => AppTheme.accentBlue,
+      'RESUELTO' => AppTheme.resolved,
+      'CERRADO' => AppTheme.accentBlue,
       'CANCELADO' => AppTheme.secondary,
       _ => AppTheme.secondary,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
+        color: estado == 'RESUELTO'
+            ? AppTheme.resolvedSoft
+            : color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(

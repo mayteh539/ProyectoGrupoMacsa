@@ -169,6 +169,12 @@ class DistributionPieChart extends StatelessWidget {
   Color _colorFor(int index) =>
       colorBuilder?.call(data[index].clave) ?? colors[index % colors.length];
 
+  /// Elige texto claro u oscuro segun el brillo del segmento para que el
+  /// numero conserve contraste alto en la escala semaforica.
+  Color _titleColorFor(int index) => _colorFor(index).computeLuminance() > 0.3
+      ? const Color(0xFF0F172A)
+      : Colors.white;
+
   @override
   Widget build(BuildContext context) {
     final total = data.fold<int>(0, (prev, item) => prev + item.total);
@@ -192,10 +198,10 @@ class DistributionPieChart extends StatelessWidget {
               color: _colorFor(i),
               radius: 40,
               title: data[i].total.toString(),
-              titleStyle: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
+              titleStyle: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: _titleColorFor(i),
               ),
             ),
         ],
@@ -428,7 +434,7 @@ class SatisfactionBarChart extends StatelessWidget {
     Color(0xFF7C8FA3),
     Color(0xFF4F7C94),
     Color(0xFF1F6A8C),
-    Color(0xFF0F3D5E),
+    AppTheme.primary,
   ];
 
   @override

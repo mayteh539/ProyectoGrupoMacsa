@@ -12,26 +12,26 @@ void main() {
       expect(honduras.day, 8);
     });
 
-    test('clasifica manana, tarde y noche con limites exactos', () {
+    test('clasifica amanecer, dia y noche con limites exactos', () {
       DayPhase at(int hour, [int minute = 0]) =>
           HondurasTime.phaseFor(DateTime.utc(2026, 12, 8, hour, minute));
 
       expect(at(4, 59), DayPhase.night);
-      expect(at(5), DayPhase.morning);
-      expect(at(11, 59), DayPhase.morning);
-      expect(at(12), DayPhase.afternoon);
-      expect(at(17, 59), DayPhase.afternoon);
-      expect(at(18), DayPhase.night);
+      expect(at(5), DayPhase.sunrise);
+      expect(at(6, 59), DayPhase.sunrise);
+      expect(at(7), DayPhase.day);
+      expect(at(18, 29), DayPhase.day);
+      expect(at(18, 30), DayPhase.night);
       expect(at(23, 59), DayPhase.night);
     });
 
-    test('el progreso de la tarde avanza de 0 a 1', () {
-      expect(HondurasTime.afternoonProgress(DateTime.utc(2026, 12, 8, 12)), 0);
+    test('el progreso del dia avanza de 0 a 1', () {
+      expect(HondurasTime.dayProgress(DateTime.utc(2026, 12, 8, 7)), 0);
       expect(
-        HondurasTime.afternoonProgress(DateTime.utc(2026, 12, 8, 15)),
+        HondurasTime.dayProgress(DateTime.utc(2026, 12, 8, 12, 45)),
         closeTo(0.5, 0.0001),
       );
-      expect(HondurasTime.afternoonProgress(DateTime.utc(2026, 12, 8, 18)), 1);
+      expect(HondurasTime.dayProgress(DateTime.utc(2026, 12, 8, 18, 30)), 1);
     });
 
     test('formatea hora de 12 horas, meridiano y fecha en espanol', () {

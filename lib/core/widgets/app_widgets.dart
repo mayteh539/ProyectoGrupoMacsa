@@ -357,6 +357,10 @@ void showAppSnackBar(
   BuildContext context,
   String message, {
   bool error = false,
+  Color? backgroundColor,
+  Color? foregroundColor,
+  Duration? duration,
+  SnackBarAction? action,
 }) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
@@ -364,8 +368,17 @@ void showAppSnackBar(
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: error ? Theme.of(context).colorScheme.error : null,
+        content: Text(
+          message,
+          style: foregroundColor == null
+              ? null
+              : TextStyle(color: foregroundColor),
+        ),
+        backgroundColor:
+            backgroundColor ??
+            (error ? Theme.of(context).colorScheme.error : null),
+        duration: duration ?? const Duration(seconds: 4),
+        action: action,
       ),
     );
 }

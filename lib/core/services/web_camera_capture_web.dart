@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:universal_html/html.dart' as html;
 
 import '../models/upload_file.dart';
+import '../theme/app_theme.dart';
 
 /// Captura una foto con la camara del navegador (Web/PC).
 ///
@@ -178,7 +179,7 @@ class _WebCameraDialogState extends State<_WebCameraDialog> {
                 children: [
                   const Icon(
                     Icons.photo_camera_outlined,
-                    color: Color(0xFF0F3D5E),
+                    color: AppTheme.primary,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -223,7 +224,7 @@ class _WebCameraDialogState extends State<_WebCameraDialog> {
                     : 'Enfoca el equipo o el error y captura la foto.',
                 textAlign: TextAlign.center,
                 style: tema.textTheme.bodySmall?.copyWith(
-                  color: const Color(0xFF475569),
+                  color: AppTheme.inkMuted,
                 ),
               ),
               const SizedBox(height: 12),
@@ -251,7 +252,7 @@ class _WebCameraDialogState extends State<_WebCameraDialog> {
                           : const Icon(Icons.camera_alt_rounded, size: 18),
                       label: Text(_capturando ? 'Capturando...' : 'Capturar'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF0F3D5E),
+                        backgroundColor: AppTheme.primary,
                         foregroundColor: Colors.white,
                       ),
                     ),

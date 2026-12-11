@@ -5,8 +5,12 @@
 /// horas al instante UTC en lugar de depender de la zona horaria del equipo.
 library;
 
-/// Momento del dia que determina el icono del reloj.
-enum DayPhase { morning, afternoon, night }
+/// Momento del dia que determina el indicador celestial del reloj.
+///
+/// - [sunrise]: 05:00-06:59 (amanecer).
+/// - [day]: 07:00-18:29 (dia y atardecer calido).
+/// - [night]: 18:30-04:59 (noche).
+enum DayPhase { sunrise, day, night }
 
 class HondurasTime {
   HondurasTime._();
@@ -44,20 +48,20 @@ class HondurasTime {
   static DateTime now({DateTime? reference}) =>
       (reference ?? DateTime.now()).toUtc().add(utcOffset);
 
-  /// 05:00-11:59 manana, 12:00-17:59 tarde, 18:00-04:59 noche.
+  /// 05:00-06:59 amanecer, 07:00-18:29 dia/atardecer y 18:30-04:59 noche.
   static DayPhase phaseFor(DateTime honduras) {
-    final hour = honduras.hour;
-    if (hour >= 5 && hour < 12) return DayPhase.morning;
-    if (hour >= 12 && hour < 18) return DayPhase.afternoon;
+    final minutes = honduras.hour * 60 + honduras.minute;
+    if (minutes >= 5 * 60 && minutes < 7 * 60) return DayPhase.sunrise;
+    if (minutes >= 7 * 60 && minutes < 18 * 60 + 30) return DayPhase.day;
     return DayPhase.night;
   }
 
-  /// Avance de la tarde de 0.0 (12:00) a 1.0 (18:00), usado para el degradado
+  /// Avance del dia de 0.0 (07:00) a 1.0 (18:30), usado para el degradado
   /// progresivo del sol. Fuera de ese rango devuelve los extremos.
-  static double afternoonProgress(DateTime honduras) {
+  static double dayProgress(DateTime honduras) {
     final minutes = honduras.hour * 60 + honduras.minute;
-    const start = 12 * 60;
-    const end = 18 * 60;
+    const start = 7 * 60;
+    const end = 18 * 60 + 30;
     if (minutes <= start) return 0;
     if (minutes >= end) return 1;
     return (minutes - start) / (end - start);

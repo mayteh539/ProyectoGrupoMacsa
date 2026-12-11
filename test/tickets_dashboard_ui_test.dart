@@ -147,24 +147,34 @@ Future<void> _mountTickets(WidgetTester tester, Size size) async {
 void main() {
   test('colores corporativos de prioridad coinciden con la especificacion', () {
     final baja = AppTheme.priorityColors('BAJA');
-    expect(baja.background, const Color(0xFFF5F3FF));
-    expect(baja.border, const Color(0xFFDDD6FE));
-    expect(baja.foreground, const Color(0xFF6D28D9));
+    expect(baja.background, const Color(0xFFDCFCE7));
+    expect(baja.border, const Color(0xFF4ADE80));
+    expect(baja.foreground, const Color(0xFF166534));
+    expect(AppTheme.priorityAccent('BAJA'), const Color(0xFF22C55E));
 
     final media = AppTheme.priorityColors('MEDIA');
-    expect(media.background, const Color(0xFFEFF6FF));
-    expect(media.border, const Color(0xFFBFDBFE));
-    expect(media.foreground, const Color(0xFF1D4ED8));
+    expect(media.background, const Color(0xFFFEF9C3));
+    expect(media.border, const Color(0xFFFACC15));
+    expect(media.foreground, const Color(0xFF854D0E));
+    expect(AppTheme.priorityAccent('MEDIA'), const Color(0xFFEAB308));
 
     final alta = AppTheme.priorityColors('ALTA');
     expect(alta.background, const Color(0xFFFFEDD5));
     expect(alta.border, const Color(0xFFFB923C));
     expect(alta.foreground, const Color(0xFF9A3412));
+    expect(AppTheme.priorityAccent('ALTA'), const Color(0xFFF97316));
 
     final critica = AppTheme.priorityColors('CRITICA');
     expect(critica.background, const Color(0xFFFEE2E2));
     expect(critica.border, const Color(0xFFF87171));
     expect(critica.foreground, const Color(0xFF991B1B));
+    expect(AppTheme.priorityAccent('CRITICA'), const Color(0xFFEF4444));
+  });
+
+  test('el aviso de ticket resuelto usa la paleta morada', () {
+    expect(AppTheme.resolved, const Color(0xFF6D28D9));
+    expect(AppTheme.resolvedSoft, const Color(0xFFF5F3FF));
+    expect(AppTheme.resolvedBorder, const Color(0xFFDDD6FE));
   });
 
   testWidgets('Tickets muestra filtros horizontales sin desbordar en 320 px', (

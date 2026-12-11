@@ -87,7 +87,7 @@ class _EmpleadosPageState extends ConsumerState<EmpleadosPage> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE2E8F0),
+                    color: AppTheme.border,
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),
@@ -98,7 +98,7 @@ class _EmpleadosPageState extends ConsumerState<EmpleadosPage> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF191C1E),
+                  color: AppTheme.ink,
                 ),
               ),
               const SizedBox(height: 2),
@@ -224,7 +224,7 @@ class _EmpleadosPageState extends ConsumerState<EmpleadosPage> {
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF191C1E),
+            color: AppTheme.ink,
           ),
         ),
         actions: [
@@ -687,7 +687,7 @@ class _MetricCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: AppTheme.border),
       ),
       child: Row(
         children: [
@@ -712,7 +712,7 @@ class _MetricCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: compacto ? 18 : 22,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF191C1E),
+                    color: AppTheme.ink,
                   ),
                 ),
               ],
@@ -761,7 +761,7 @@ class _Filters extends StatelessWidget {
   Widget build(BuildContext context) {
     final borde = OutlineInputBorder(
       borderRadius: const BorderRadius.all(Radius.circular(10)),
-      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      borderSide: const BorderSide(color: AppTheme.border),
     );
     final bordeActivo = OutlineInputBorder(
       borderRadius: const BorderRadius.all(Radius.circular(10)),
@@ -924,7 +924,7 @@ class _Filters extends StatelessWidget {
         style: const TextStyle(
           fontSize: 12.5,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF191C1E),
+          color: AppTheme.ink,
         ),
         decoration: InputDecoration(
           isDense: true,
@@ -947,7 +947,7 @@ class _Filters extends StatelessWidget {
       padding: circular
           ? EdgeInsets.zero
           : const EdgeInsets.symmetric(horizontal: 12),
-      side: const BorderSide(color: Color(0xFFE2E8F0)),
+      side: const BorderSide(color: AppTheme.border),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(10)),
       ),
@@ -982,7 +982,7 @@ class _EmpleadosTable extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: AppTheme.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -991,8 +991,8 @@ class _EmpleadosTable extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: const BoxDecoration(
-              color: Color(0xFFF8FAFC),
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+              color: AppTheme.scaffoldBackground,
+              border: Border(bottom: BorderSide(color: AppTheme.border)),
             ),
             child: _tableRow([
               const Text('Empleado', style: encabezado),
@@ -1052,7 +1052,7 @@ class _EmpleadoTableRow extends StatelessWidget {
       decoration: BoxDecoration(
         border: esUltima
             ? null
-            : const Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+            : const Border(bottom: BorderSide(color: AppTheme.border)),
       ),
       child: _tableRow([
         _identidad(empleado),
@@ -1060,7 +1060,7 @@ class _EmpleadoTableRow extends StatelessWidget {
           empleado.puesto,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 12.5, color: Color(0xFF191C1E)),
+          style: const TextStyle(fontSize: 12.5, color: AppTheme.ink),
         ),
         Text(
           empleado.areaCentroCosto,
@@ -1110,7 +1110,7 @@ class _EmpleadoCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: AppTheme.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1130,7 +1130,7 @@ class _EmpleadoCard extends StatelessWidget {
             style: const TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF191C1E),
+              color: AppTheme.ink,
             ),
           ),
           const SizedBox(height: 4),

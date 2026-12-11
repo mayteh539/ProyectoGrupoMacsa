@@ -473,6 +473,12 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             ? 'Conformidad registrada. Ticket cerrado.'
             : 'Ticket reabierto para continuar la atencion.',
       );
+      // Al confirmar que quedo bien se continua con la encuesta de cierre,
+      // manteniendo el flujo de conformidad -> cierre -> satisfaccion. Solo se
+      // abre cuando el ticket aun no tiene encuesta registrada.
+      if (acepta && mounted && ticket.pendienteEncuesta) {
+        await _openSurvey(ticket);
+      }
     } catch (error) {
       _notify(error.toString(), error: true);
     }
@@ -682,6 +688,81 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
     );
   }
 
+  /// Aviso morado y destacado para el solicitante cuando el tecnico marca el
+  /// ticket como resuelto. Mantiene la tarjeta base blanca y solo colorea el
+  /// bloque de confirmacion, sin recargar el resto de la pantalla.
+  Widget _buildResolvedNotice(Ticket ticket, ThemeData theme) {
+    return Card(
+      color: AppTheme.resolvedSoft,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppTheme.resolvedBorder),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.mark_email_read_outlined,
+                  color: AppTheme.resolved,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Tu ticket fue marcado como resuelto',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.resolved,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'El tecnico ya atendio y marco el problema como resuelto. '
+              'Confirma si quedo bien para cerrar el ticket y responder la '
+              'encuesta, o reporta si el problema sigue.',
+              style: TextStyle(color: AppTheme.resolved, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.resolved,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: _busy
+                      ? null
+                      : () => _registerConformity(ticket, acepta: true),
+                  icon: const Icon(Icons.verified_rounded),
+                  label: const Text('Si, quedo bien'),
+                ),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.resolved,
+                    side: const BorderSide(color: AppTheme.resolvedBorder),
+                  ),
+                  onPressed: _busy
+                      ? null
+                      : () => _registerConformity(ticket, acepta: false),
+                  icon: const Icon(Icons.report_problem_outlined),
+                  label: const Text('No, sigue el problema'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildContent(BuildContext context, TicketDetail data, Usuario? user) {
     final ticket = data.ticket;
     final theme = Theme.of(context);
@@ -744,6 +825,10 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             ),
           ),
         ),
+        if (ticket.pendienteConformidad && (user?.isSolicitante ?? false)) ...[
+          const SizedBox(height: 16),
+          _buildResolvedNotice(ticket, theme),
+        ],
         if (ticket.estaEnPausa) ...[
           const SizedBox(height: 16),
           Card(
@@ -891,63 +976,6 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             ],
           ),
         ),
-        if (ticket.pendienteConformidad && (user?.isSolicitante ?? false)) ...[
-          const SizedBox(height: 16),
-          Card(
-            color: const Color(0xFFECFDF5),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.verified_outlined,
-                        color: Color(0xFF2E7D32),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Confirma la solucion del ticket',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'El tecnico marco el ticket como resuelto. Confirma si el '
-                    'problema quedo solucionado o si sigue ocurriendo.',
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: _busy
-                            ? null
-                            : () => _registerConformity(ticket, acepta: true),
-                        icon: const Icon(Icons.verified_rounded),
-                        label: const Text('Si, quedo resuelto'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _busy
-                            ? null
-                            : () => _registerConformity(ticket, acepta: false),
-                        icon: const Icon(Icons.report_problem_outlined),
-                        label: const Text('Sigue el problema'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
         if (ticket.pendienteEncuesta &&
             ticket.estado == 'CERRADO' &&
             (user?.isSolicitante ?? false)) ...[
@@ -1318,13 +1346,21 @@ class _ActionBar extends StatelessWidget {
         if (ticket.pendienteConformidad) {
           actions.add(
             FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.resolved,
+                foregroundColor: Colors.white,
+              ),
               onPressed: busy ? null : () => onConformity(true),
               icon: const Icon(Icons.verified_rounded),
-              label: const Text('Confirmar solucion'),
+              label: const Text('Si, quedo bien'),
             ),
           );
           actions.add(
             OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.resolved,
+                side: const BorderSide(color: AppTheme.resolvedBorder),
+              ),
               onPressed: busy ? null : () => onConformity(false),
               icon: const Icon(Icons.report_problem_outlined),
               label: const Text('Sigue el problema'),

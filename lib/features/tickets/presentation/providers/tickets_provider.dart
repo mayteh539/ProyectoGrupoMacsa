@@ -17,7 +17,7 @@ final ticketsRepositoryProvider = Provider<TicketsRepository>((ref) {
   );
 });
 
-/// Opciones del unico filtro desplegable del tablero de Tickets.
+/// Opciones de la barra de filtros del tablero de Tickets.
 /// El backend sigue recibiendo estados concretos; el agrupamiento se aplica
 /// en cliente para no depender de valores especiales en la API.
 enum TicketBoardFilter {

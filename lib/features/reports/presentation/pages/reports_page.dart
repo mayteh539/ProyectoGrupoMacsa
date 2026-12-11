@@ -22,16 +22,9 @@ import '../../domain/entities/report_models.dart';
 import '../providers/reports_provider.dart';
 import '../widgets/failure_chart_widget.dart';
 
-/// Prioridades del informe en tonos corporativos, sin cafe ni rojo.
-const Map<String, Color> _priorityColors = {
-  'BAJA': Color(0xFF64748B),
-  'MEDIA': Color(0xFF0369A1),
-  'ALTA': Color(0xFF0E7490),
-  'CRITICA': Color(0xFF0F3D5E),
-};
-
-Color _priorityColor(String clave) =>
-    _priorityColors[clave.toUpperCase()] ?? AppTheme.secondary;
+/// Pildoras y leyendas de prioridad del informe con la escala semaforica:
+/// verde = Baja, amarillo = Media, naranja = Alta, rojo = Critica.
+Color _priorityColor(String clave) => AppTheme.priorityAccent(clave);
 
 class ReportsPage extends ConsumerStatefulWidget {
   const ReportsPage({super.key});

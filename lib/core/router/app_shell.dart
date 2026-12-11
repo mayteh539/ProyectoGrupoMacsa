@@ -34,6 +34,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   StreamSubscription<String>? _notificationTapSubscription;
   bool _avisoSonidoMostrado = false;
 
+  /// Evita repetir el aviso de ticket resuelto en cada evento del mismo cambio.
+  final Set<String> _resueltosAvisados = <String>{};
+
   @override
   void initState() {
     super.initState();
@@ -87,17 +90,41 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.invalidate(ticketsProvider);
     ref.invalidate(dashboardTicketsProvider);
 
-    _showTicketAlert(event);
+    final user = ref.read(authProvider).user;
+    final idTicket = event.payload['id_ticket'];
+    final idResuelto = idTicket is num ? idTicket.toInt() : null;
+    final revisarResuelto =
+        event.event == 'ticket:actualizado' &&
+        (user?.isSolicitante ?? false) &&
+        idResuelto != null;
+
+    if (revisarResuelto) {
+      unawaited(_avisarTicketResuelto(idResuelto, event));
+    } else {
+      _showTicketAlert(event);
+    }
 
     if (event.event == 'notificacion:nueva') {
       ref.read(notificationsProvider.notifier).receive(event.payload);
-      if (mounted) showAppSnackBar(context, event.mensaje);
+      if (!mounted) return;
+      final resuelta = _contieneResuelto(event.payload);
+      showAppSnackBar(
+        context,
+        event.mensaje,
+        backgroundColor: resuelta ? AppTheme.resolvedSoft : null,
+        foregroundColor: resuelta ? AppTheme.resolved : null,
+        duration: resuelta ? const Duration(seconds: 10) : null,
+        action: resuelta ? _accionVerTicket(event.payload) : null,
+      );
       return;
     }
 
-    ref.invalidate(notificationsProvider);
+    // En el aviso de resuelto no se descarta la bandeja actual: asi el aviso
+    // local recien insertado permanece visible mientras llega el del servidor.
+    if (!revisarResuelto) {
+      ref.invalidate(notificationsProvider);
+    }
 
-    final idTicket = event.payload['id_ticket'];
     if (idTicket is num) {
       // Solo se refresca si el detalle esta abierto; si la API ya respondio
       // 403 (ticket ajeno) no se repite la peticion con cada evento.
@@ -110,6 +137,111 @@ class _AppShellState extends ConsumerState<AppShell> {
       }
     }
 
+    // El solicitante recibe un aviso especifico cuando el ticket pasa a
+    // resuelto; el mensaje generico solo se muestra en los demas casos.
+    if (!mounted || revisarResuelto) return;
+    showAppSnackBar(context, event.mensaje);
+  }
+
+  /// Consulta el ticket actualizado y, si el solicitante es el dueno y el
+  /// estado es RESUELTO, emite el aviso morado con sonido una sola vez.
+  Future<void> _avisarTicketResuelto(
+    int idTicket,
+    TicketSocketEvent event,
+  ) async {
+    final user = ref.read(authProvider).user;
+    if (user == null || !user.isSolicitante) {
+      _mostrarAvisoGenerico(event);
+      return;
+    }
+
+    try {
+      final detalle = await ref
+          .read(ticketsRepositoryProvider)
+          .getDetail(idTicket)
+          .timeout(const Duration(seconds: 6));
+      final ticket = detalle.ticket;
+      if (ticket.idSolicitante != user.idUsuario ||
+          ticket.estado != 'RESUELTO') {
+        _mostrarAvisoGenerico(event);
+        return;
+      }
+
+      final referencia = ticket.fechaResolucion ?? ticket.fechaActualizacion;
+      final firma = '${ticket.idTicket}:$referencia';
+      if (_resueltosAvisados.length > 120) {
+        _resueltosAvisados.clear();
+      }
+      if (!_resueltosAvisados.add(firma)) return;
+
+      final claveEvento = event.payload['alert_key']?.toString();
+      final alertKey = claveEvento != null && claveEvento.isNotEmpty
+          ? claveEvento
+          : 'resuelto-$idTicket-$referencia';
+
+      final mensaje =
+          'Tu ticket ${ticket.folio} fue marcado como resuelto. '
+          'Confirma si el problema quedo bien.';
+      await _emitirAlerta(
+        mensaje,
+        key: alertKey,
+        payload: jsonEncode({
+          'id_ticket': ticket.idTicket,
+          'codigo_ticket': ticket.folio,
+        }),
+      );
+
+      if (!mounted) return;
+      ref
+          .read(notificationsProvider.notifier)
+          .receiveLocalResolvedTicket(
+            idTicket: ticket.idTicket,
+            codigoTicket: ticket.folio,
+          );
+
+      final query = '?folio=${Uri.encodeComponent(ticket.folio)}';
+      showAppSnackBar(
+        context,
+        mensaje,
+        backgroundColor: AppTheme.resolvedSoft,
+        foregroundColor: AppTheme.resolved,
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: 'Revisar',
+          textColor: AppTheme.resolved,
+          onPressed: () => context.push('/tickets/${ticket.idTicket}$query'),
+        ),
+      );
+    } catch (_) {
+      // Si la consulta falla se conserva el comportamiento generico.
+      _mostrarAvisoGenerico(event);
+    }
+  }
+
+  bool _contieneResuelto(Map<String, dynamic> payload) {
+    final texto =
+        ('${payload['tipo'] ?? ''} ${payload['titulo'] ?? ''} '
+                '${payload['mensaje'] ?? ''}')
+            .toLowerCase();
+    return texto.contains('resuelt');
+  }
+
+  SnackBarAction? _accionVerTicket(Map<String, dynamic> payload) {
+    final id = payload['id_ticket'];
+    if (id is! num) return null;
+    final folio = payload['codigo_ticket']?.toString();
+    final query = folio == null || folio.isEmpty
+        ? ''
+        : '?folio=${Uri.encodeComponent(folio)}';
+    return SnackBarAction(
+      label: 'Revisar',
+      textColor: AppTheme.resolved,
+      onPressed: () => context.push('/tickets/${id.toInt()}$query'),
+    );
+  }
+
+  void _mostrarAvisoGenerico(TicketSocketEvent event) {
+    _showTicketAlert(event);
     if (!mounted) return;
     showAppSnackBar(context, event.mensaje);
   }
@@ -220,7 +352,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       body: widget.navigationShell,
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
-          color: Colors.white,
+          color: AppTheme.sidebarBackground,
           border: Border(top: BorderSide(color: AppTheme.border)),
         ),
         child: NavigationBar(
@@ -262,7 +394,7 @@ class _SidebarNav extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: extended ? 224 : 84,
-      color: Colors.white,
+      color: AppTheme.sidebarBackground,
       child: SafeArea(
         right: false,
         child: Column(
@@ -365,7 +497,7 @@ class _SidebarTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeBg = const Color(0xFFEDF4F8);
+    final activeBg = AppTheme.sidebarActive;
     final fg = selected ? AppTheme.primary : AppTheme.inkMuted;
 
     return Tooltip(

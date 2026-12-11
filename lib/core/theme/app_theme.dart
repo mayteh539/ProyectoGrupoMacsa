@@ -4,11 +4,11 @@ class AppTheme {
   AppTheme._();
 
   // Unico color corporativo y sus tonos institucionales.
-  static const Color primary = Color(0xFF0F3D5E);
+  static const Color primary = Color(0xFF1E56C8);
   static const Color primarySoft = Color(0xFF6E8BA1);
 
   // Secundarios neutros para acciones y navegacion no principal.
-  static const Color secondary = Color(0xFF64748B);
+  static const Color secondary = Color(0xFF52637A);
   static const Color tertiary = accentTeal;
   static const Color success = accentTeal;
   static const Color seed = primary;
@@ -24,20 +24,46 @@ class AppTheme {
   static const Color dangerSoft = Color(0xFFFEF2F2);
   static const Color dangerBorder = Color(0xFFFECACA);
 
+  // Aviso de ticket resuelto para el solicitante: morado suave, visible y
+  // legible sobre las tarjetas blancas del tablero.
+  static const Color resolved = Color(0xFF6D28D9);
+  static const Color resolvedSoft = Color(0xFFF5F3FF);
+  static const Color resolvedBorder = Color(0xFFDDD6FE);
+
   // Etiquetas de prioridad: fondo, borde y texto aplicados unicamente en la
   // pildora de prioridad; las tarjetas conservan fondo blanco y borde sutil.
-  static const Color priorityLow = Color(0xFF6D28D9);
-  static const Color priorityLowSoft = Color(0xFFF5F3FF);
-  static const Color priorityLowBorder = Color(0xFFDDD6FE);
-  static const Color priorityMedium = Color(0xFF1D4ED8);
-  static const Color priorityMediumSoft = Color(0xFFEFF6FF);
-  static const Color priorityMediumBorder = Color(0xFFBFDBFE);
+  // La escala es semaforica de alto contraste: verde -> amarillo -> naranja ->
+  // rojo, de modo que cada nivel se distingue de inmediato.
+  // Acentos solidos para graficos, leyendas e indicadores principales.
+  static const Color priorityLowAccent = Color(0xFF22C55E);
+  static const Color priorityMediumAccent = Color(0xFFEAB308);
+  static const Color priorityHighAccent = Color(0xFFF97316);
+  static const Color priorityCriticalAccent = Color(0xFFEF4444);
+
+  // Variantes suaves para la pildora: fondo, borde y texto legible.
+  static const Color priorityLow = Color(0xFF166534);
+  static const Color priorityLowSoft = Color(0xFFDCFCE7);
+  static const Color priorityLowBorder = Color(0xFF4ADE80);
+  static const Color priorityMedium = Color(0xFF854D0E);
+  static const Color priorityMediumSoft = Color(0xFFFEF9C3);
+  static const Color priorityMediumBorder = Color(0xFFFACC15);
   static const Color priorityHigh = Color(0xFF9A3412);
   static const Color priorityHighSoft = Color(0xFFFFEDD5);
   static const Color priorityHighBorder = Color(0xFFFB923C);
   static const Color priorityCritical = Color(0xFF991B1B);
   static const Color priorityCriticalSoft = Color(0xFFFEE2E2);
   static const Color priorityCriticalBorder = Color(0xFFF87171);
+
+  /// Acento solido de la prioridad para graficos y leyendas.
+  static Color priorityAccent(String prioridad) {
+    return switch (prioridad.toUpperCase()) {
+      'BAJA' => priorityLowAccent,
+      'MEDIA' => priorityMediumAccent,
+      'ALTA' => priorityHighAccent,
+      'CRITICA' => priorityCriticalAccent,
+      _ => secondary,
+    };
+  }
 
   static ({Color background, Color border, Color foreground}) priorityColors(
     String prioridad,
@@ -69,24 +95,27 @@ class AppTheme {
 
   // Neutros de apoyo para texto, bordes y fondos secundarios.
   static const Color ink = Color(0xFF0F172A);
-  static const Color inkMuted = Color(0xFF475569);
-  static const Color border = Color(0xFFE2E8F0);
-  static const Color surfaceSubtle = Color(0xFFF1F5F9);
+  static const Color inkMuted = Color(0xFF52637A);
+  static const Color border = Color(0xFFC8D8E0);
+  static const Color surfaceSubtle = Color(0xFFEAF1F8);
 
-  // Series para graficos: azul marino, turquesa y grises azulados.
-  // Se evitan tonos saturados para mantener una lectura sobria.
+  // Superficies del marco de navegacion azulado.
+  static const Color sidebarBackground = Color(0xFFEBF3FA);
+  static const Color sidebarActive = Color(0xFFCBE1FA);
+
+  // Series para graficos: azul corporativo y tonos azulados sobrios.
   static const List<Color> chartPalette = [
-    Color(0xFF0F3D5E),
+    Color(0xFF1E56C8),
+    Color(0xFF3B82F6),
     Color(0xFF0E7490),
     Color(0xFF0284C7),
     Color(0xFF155E75),
-    Color(0xFF64748B),
-    Color(0xFF0369A1),
+    Color(0xFF52637A),
     Color(0xFF7C8FA3),
   ];
 
   // Fondo general claro y limpio
-  static const Color scaffoldBackground = Color(0xFFF8FAFC);
+  static const Color scaffoldBackground = Color(0xFFF1F6FB);
 
   /// Tipografia base con numeros tabulares en todo el sistema: fechas, horas,
   /// marcas de tiempo y contadores de duracion quedan alineados en columnas.
@@ -145,7 +174,7 @@ class AppTheme {
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0.5,
-        backgroundColor: Colors.white,
+        backgroundColor: scaffoldBackground,
         foregroundColor: ink,
         surfaceTintColor: Colors.transparent,
         iconTheme: IconThemeData(color: inkMuted, size: 22),
@@ -165,10 +194,10 @@ class AppTheme {
           side: const BorderSide(color: border),
         ),
       ),
-      drawerTheme: const DrawerThemeData(backgroundColor: Colors.white),
+      drawerTheme: const DrawerThemeData(backgroundColor: sidebarBackground),
       navigationRailTheme: const NavigationRailThemeData(
-        backgroundColor: Colors.white,
-        indicatorColor: Color(0xFFEBF3F7),
+        backgroundColor: sidebarBackground,
+        indicatorColor: sidebarActive,
         indicatorShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(12)),
         ),
@@ -186,11 +215,11 @@ class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: sidebarBackground,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         height: 64,
-        indicatorColor: const Color(0xFFEBF3F7),
+        indicatorColor: sidebarActive,
         indicatorShape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(12)),
         ),

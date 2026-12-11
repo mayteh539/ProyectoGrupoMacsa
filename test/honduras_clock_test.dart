@@ -94,19 +94,16 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  test('usa icono distinto para manana, tarde y noche', () {
+  test('usa icono distinto para amanecer, dia y noche', () {
     expect(
-      HondurasClock.iconForPhase(DayPhase.morning),
-      Icons.wb_sunny_outlined,
+      HondurasClock.iconForPhase(DayPhase.sunrise),
+      Icons.wb_twilight_rounded,
     );
+    expect(HondurasClock.iconForPhase(DayPhase.day), Icons.wb_sunny_rounded);
+    expect(HondurasClock.iconForPhase(DayPhase.night), Icons.dark_mode_rounded);
     expect(
-      HondurasClock.iconForPhase(DayPhase.afternoon),
-      Icons.wb_sunny_rounded,
-    );
-    expect(HondurasClock.iconForPhase(DayPhase.night), Icons.nightlight_round);
-    expect(
-      HondurasClock.iconForPhase(DayPhase.morning),
-      isNot(HondurasClock.iconForPhase(DayPhase.afternoon)),
+      HondurasClock.iconForPhase(DayPhase.sunrise),
+      isNot(HondurasClock.iconForPhase(DayPhase.day)),
     );
   });
 

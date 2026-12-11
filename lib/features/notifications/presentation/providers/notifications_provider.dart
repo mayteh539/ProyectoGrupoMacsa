@@ -149,10 +149,75 @@ class NotificationsNotifier extends AsyncNotifier<NotificationsState> {
       return;
     }
 
+    // El aviso local de "resuelto" es provisional. Cuando el backend entrega
+    // su propia notificacion del mismo ticket se retira para no duplicar la
+    // bandeja con dos filas identicas.
+    final sinLocal = actual.items
+        .where(
+          (item) =>
+              !(item.idNotificacion < 0 &&
+                  item.idTicket != null &&
+                  item.idTicket == notificacion.idTicket),
+        )
+        .toList();
+    final localesRetirados = actual.items.length - sinLocal.length;
+    final noLeidasRetiradas = actual.items
+        .where(
+          (item) =>
+              item.idNotificacion < 0 &&
+              item.idTicket != null &&
+              item.idTicket == notificacion.idTicket &&
+              !item.leida,
+        )
+        .length;
+    final noLeidas =
+        actual.noLeidas -
+        noLeidasRetiradas +
+        (notificacion.leida ? 0 : 1);
+
+    state = AsyncData(
+      actual.copyWith(
+        items: [notificacion, ...sinLocal].take(_limit).toList(),
+        noLeidas: noLeidas < 0 ? 0 : noLeidas,
+        total: actual.total - localesRetirados + 1,
+      ),
+    );
+  }
+
+  int _localResueltoSeq = 0;
+
+  /// Agrega a la bandeja el aviso local de "ticket resuelto" cuando el cliente
+  /// detecta el cambio por Socket.io o al refrescar, sin esperar al backend.
+  void receiveLocalResolvedTicket({
+    required int idTicket,
+    required String codigoTicket,
+    String? mensaje,
+  }) {
+    final actual = state.value;
+    if (actual == null) return;
+    if (actual.items.any((item) => item.idTicket == idTicket && !item.leida)) {
+      return;
+    }
+
+    final notificacion = NotificacionModel.fromJson({
+      'id_notificacion': -1 - _localResueltoSeq++,
+      'id_usuario': 0,
+      'id_ticket': idTicket,
+      'codigo_ticket': codigoTicket,
+      'tipo': 'TICKET_RESUELTO',
+      'titulo': 'Ticket $codigoTicket resuelto',
+      'mensaje':
+          mensaje ??
+          'El tecnico marco el ticket como resuelto. '
+              'Confirma si el problema quedo bien.',
+      'leida': false,
+      'fecha_creacion': DateTime.now().toIso8601String(),
+    });
+
     state = AsyncData(
       actual.copyWith(
         items: [notificacion, ...actual.items].take(_limit).toList(),
-        noLeidas: actual.noLeidas + (notificacion.leida ? 0 : 1),
+        noLeidas: actual.noLeidas + 1,
         total: actual.total + 1,
       ),
     );

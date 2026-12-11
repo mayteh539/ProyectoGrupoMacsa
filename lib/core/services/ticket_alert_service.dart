@@ -15,6 +15,10 @@ class TicketAlertService {
 
   final NotificationService _notifications;
 
+  /// Ultimas alertas emitidas por clave para no repetir sonido ni aviso cuando
+  /// Socket.io y FCM entregan el mismo evento casi al mismo tiempo.
+  final Map<String, DateTime> _ultimas = <String, DateTime>{};
+
   /// `true` cuando la alerta depende de la politica de autoplay del navegador.
   bool get usaSonidoDelNavegador => TicketAlertSound.instance.isSupported;
 
@@ -25,6 +29,21 @@ class TicketAlertService {
     String? key,
     String? payload,
   }) {
+    final ahora = DateTime.now();
+    if (key != null && key.isNotEmpty) {
+      final anterior = _ultimas[key];
+      if (anterior != null &&
+          ahora.difference(anterior) < const Duration(seconds: 8)) {
+        return Future<bool>.value(true);
+      }
+      _ultimas[key] = ahora;
+      if (_ultimas.length > 80) {
+        _ultimas.removeWhere(
+          (_, fecha) => ahora.difference(fecha) > const Duration(minutes: 5),
+        );
+      }
+    }
+
     if (TicketAlertSound.instance.isSupported) {
       return TicketAlertSound.instance.play();
     }
