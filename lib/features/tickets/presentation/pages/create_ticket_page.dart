@@ -8,6 +8,7 @@ import '../../../../core/models/upload_file.dart';
 import '../../../../core/providers/catalogs_provider.dart';
 import '../../../../core/services/image_upload_validator.dart';
 import '../../../../core/services/photo_picker_service.dart';
+import '../../../../core/services/web_camera_capture.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../assets/domain/entities/equipo.dart';
 import '../../../assets/presentation/providers/assets_provider.dart';
@@ -141,7 +142,10 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
       return;
     }
     try {
-      final imagen = await _photoPicker.pick(source);
+      final imagen =
+          source == PhotoSource.camera && WebCameraCapture.isSupported
+          ? await WebCameraCapture.takePhoto(context)
+          : await _photoPicker.pick(source);
       if (imagen == null || !mounted) return;
       final validationError = ImageUploadValidator.validate(imagen);
       if (validationError != null) {
@@ -511,7 +515,7 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Adjunta hasta $_maxImagenes fotos del equipo o del error (JPG, PNG o WEBP, max 5 MB cada una).',
+                            'Adjunta hasta $_maxImagenes fotos del equipo o del error. Puedes tomarlas con la cámara o elegirlas de la galería (JPG, PNG o WEBP, max 5 MB cada una).',
                             style: textTheme.bodySmall?.copyWith(
                               color: Theme.of(context)
                                   .colorScheme
@@ -552,7 +556,7 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                                     ? null
                                     : _pickImages,
                                 icon: const Icon(Icons.photo_library_outlined),
-                                label: const Text('Seleccionar de galeria'),
+                                label: const Text('Seleccionar de galería'),
                               ),
                               if (PhotoPickerService.supportsCamera)
                                 OutlinedButton.icon(
@@ -560,7 +564,7 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                                       ? null
                                       : () => _pickImage(PhotoSource.camera),
                                   icon: const Icon(Icons.photo_camera_outlined),
-                                  label: const Text('Tomar foto con camara'),
+                                  label: const Text('Tomar foto / Cámara'),
                                 ),
                             ],
                           ),

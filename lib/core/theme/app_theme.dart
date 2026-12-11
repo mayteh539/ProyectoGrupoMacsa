@@ -24,17 +24,48 @@ class AppTheme {
   static const Color dangerSoft = Color(0xFFFEF2F2);
   static const Color dangerBorder = Color(0xFFFECACA);
 
-  // Etiquetas de prioridad: cada nivel usa fondo, borde y texto suaves para
-  // mantener la lectura sobria y distinguir prioridades sin saturar.
-  static const Color priorityLow = Color(0xFF047857);
-  static const Color priorityLowSoft = Color(0xFFECFDF5);
-  static const Color priorityLowBorder = Color(0xFFA7F3D0);
-  static const Color priorityMedium = Color(0xFFB45309);
-  static const Color priorityMediumSoft = Color(0xFFFFFBEB);
-  static const Color priorityMediumBorder = Color(0xFFFDE68A);
-  static const Color priorityHigh = Color(0xFFC2410C);
-  static const Color priorityHighSoft = Color(0xFFFFF7ED);
-  static const Color priorityHighBorder = Color(0xFFFED7AA);
+  // Etiquetas de prioridad: fondo, borde y texto aplicados unicamente en la
+  // pildora de prioridad; las tarjetas conservan fondo blanco y borde sutil.
+  static const Color priorityLow = Color(0xFF6D28D9);
+  static const Color priorityLowSoft = Color(0xFFF5F3FF);
+  static const Color priorityLowBorder = Color(0xFFDDD6FE);
+  static const Color priorityMedium = Color(0xFF1D4ED8);
+  static const Color priorityMediumSoft = Color(0xFFEFF6FF);
+  static const Color priorityMediumBorder = Color(0xFFBFDBFE);
+  static const Color priorityHigh = Color(0xFF9A3412);
+  static const Color priorityHighSoft = Color(0xFFFFEDD5);
+  static const Color priorityHighBorder = Color(0xFFFB923C);
+  static const Color priorityCritical = Color(0xFF991B1B);
+  static const Color priorityCriticalSoft = Color(0xFFFEE2E2);
+  static const Color priorityCriticalBorder = Color(0xFFF87171);
+
+  static ({Color background, Color border, Color foreground}) priorityColors(
+    String prioridad,
+  ) {
+    return switch (prioridad.toUpperCase()) {
+      'BAJA' => (
+        background: priorityLowSoft,
+        border: priorityLowBorder,
+        foreground: priorityLow,
+      ),
+      'MEDIA' => (
+        background: priorityMediumSoft,
+        border: priorityMediumBorder,
+        foreground: priorityMedium,
+      ),
+      'ALTA' => (
+        background: priorityHighSoft,
+        border: priorityHighBorder,
+        foreground: priorityHigh,
+      ),
+      'CRITICA' => (
+        background: priorityCriticalSoft,
+        border: priorityCriticalBorder,
+        foreground: priorityCritical,
+      ),
+      _ => (background: surfaceSubtle, border: border, foreground: secondary),
+    };
+  }
 
   // Neutros de apoyo para texto, bordes y fondos secundarios.
   static const Color ink = Color(0xFF0F172A);

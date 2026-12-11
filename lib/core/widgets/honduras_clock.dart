@@ -11,8 +11,8 @@ import '../utils/honduras_time.dart';
 /// - Se actualiza cada segundo y cancela su [Timer] en [dispose].
 /// - Usa numeros tabulares para que fecha, hora y segundos no se muevan ni
 ///   desborden en pantallas angostas.
-/// - El icono cambia entre sol de manana, sol de tarde (con transicion de color
-///   progresiva) y luna de noche.
+/// - El icono cambia segun la franja horaria de Honduras: manana (05:00-11:59),
+///   tarde (12:00-17:59) y noche (18:00-04:59).
 class HondurasClock extends StatefulWidget {
   const HondurasClock({super.key, this.compact = false, this.plain = false});
 
@@ -21,6 +21,14 @@ class HondurasClock extends StatefulWidget {
 
   /// Sin tarjeta, borde ni sombra: se integra a la barra superior.
   final bool plain;
+
+  /// Icono representativo por franja horaria (expuesto para pruebas).
+  @visibleForTesting
+  static IconData iconForPhase(DayPhase phase) => switch (phase) {
+    DayPhase.morning => Icons.wb_sunny_outlined,
+    DayPhase.afternoon => Icons.wb_sunny_rounded,
+    DayPhase.night => Icons.nightlight_round,
+  };
 
   @override
   State<HondurasClock> createState() => _HondurasClockState();
@@ -53,10 +61,7 @@ class _HondurasClockState extends State<HondurasClock> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final phase = HondurasTime.phaseFor(_now);
-    final visual = _ClockVisual.resolve(
-      phase,
-      HondurasTime.afternoonProgress(_now),
-    );
+    final visual = _ClockVisual.resolve(phase);
 
     final date = HondurasTime.formatDate(_now);
     final time = HondurasTime.formatTime(_now);
@@ -250,38 +255,26 @@ class _ClockVisual {
   final Color iconColor;
   final Color background;
 
-  factory _ClockVisual.resolve(DayPhase phase, double afternoonProgress) {
+  factory _ClockVisual.resolve(DayPhase phase) {
+    final icon = HondurasClock.iconForPhase(phase);
     switch (phase) {
       case DayPhase.morning:
-        return const _ClockVisual(
-          icon: Icons.wb_sunny_rounded,
-          iconColor: Color(0xFFF59E0B),
-          background: Color(0xFFFEF3C7),
+        return _ClockVisual(
+          icon: icon,
+          iconColor: const Color(0xFFF59E0B),
+          background: const Color(0xFFFEF9C3),
         );
       case DayPhase.afternoon:
-        // El sol se intensifica hacia el atardecer: de ambar a naranja.
-        final iconColor = Color.lerp(
-          const Color(0xFFF59E0B),
-          const Color(0xFFEA580C),
-          afternoonProgress,
-        )!;
-        final background = Color.lerp(
-          const Color(0xFFFEF3C7),
-          const Color(0xFFFFEDD5),
-          afternoonProgress,
-        )!;
         return _ClockVisual(
-          icon: afternoonProgress >= 0.75
-              ? Icons.wb_twilight
-              : Icons.wb_sunny_rounded,
-          iconColor: iconColor,
-          background: background,
+          icon: icon,
+          iconColor: const Color(0xFFEA580C),
+          background: const Color(0xFFFFEDD5),
         );
       case DayPhase.night:
-        return const _ClockVisual(
-          icon: Icons.nightlight_round,
+        return _ClockVisual(
+          icon: icon,
           iconColor: AppTheme.primary,
-          background: Color(0xFFE2E8F0),
+          background: const Color(0xFFE2E8F0),
         );
     }
   }
@@ -314,7 +307,9 @@ class _PhaseBadge extends StatelessWidget {
           ),
           child: Icon(
             visual.icon,
-            key: ValueKey<IconData>(visual.icon),
+            key: ValueKey<String>(
+              '${visual.icon.codePoint}-${visual.iconColor.toARGB32()}',
+            ),
             size: compact ? 15 : 17,
             color: visual.iconColor,
           ),

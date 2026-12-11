@@ -32,10 +32,13 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   StreamSubscription<TicketSocketEvent>? _subscription;
   StreamSubscription<String>? _notificationTapSubscription;
+  bool _avisoSonidoMostrado = false;
 
   @override
   void initState() {
     super.initState();
+    // Deja listo el aviso sonoro (en Web habilita el audio con el primer toque).
+    ref.read(ticketAlertServiceProvider);
     _notificationTapSubscription = ref
         .read(notificationServiceProvider)
         .onNotificationTap
@@ -119,15 +122,35 @@ class _AppShellState extends ConsumerState<AppShell> {
         '${event.event}:${idTicket ?? folio ?? ''}';
     final payload = jsonEncode({'id_ticket': idTicket, 'codigo_ticket': folio});
 
-    unawaited(
-      ref
-          .read(notificationServiceProvider)
-          .showTicketAlert(
-            title: 'Macsa Tickets',
-            body: event.mensaje,
-            key: key,
-            payload: payload,
-          ),
+    unawaited(_emitirAlerta(event.mensaje, key: key, payload: payload));
+  }
+
+  Future<void> _emitirAlerta(
+    String mensaje, {
+    required String key,
+    required String payload,
+  }) async {
+    final alerta = ref.read(ticketAlertServiceProvider);
+    final reproducida = await alerta.notifyNewTicket(
+      title: 'Macsa Tickets',
+      body: mensaje,
+      key: key,
+      payload: payload,
+    );
+
+    // En Web el navegador puede bloquear el audio hasta el primer toque. Se
+    // avisa una sola vez con un mensaje limpio, sin errores en consola.
+    if (!reproducida && alerta.usaSonidoDelNavegador && mounted) {
+      _mostrarAvisoSonidoBloqueado();
+    }
+  }
+
+  void _mostrarAvisoSonidoBloqueado() {
+    if (_avisoSonidoMostrado || !mounted) return;
+    _avisoSonidoMostrado = true;
+    showAppSnackBar(
+      context,
+      'El navegador bloqueo el sonido. Toca la pantalla para habilitar las alertas.',
     );
   }
 

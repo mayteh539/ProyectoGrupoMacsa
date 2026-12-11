@@ -9,8 +9,9 @@ enum PhotoSource { camera, gallery }
 
 /// Captura o selecciona una imagen con la configuracion corporativa.
 ///
-/// En Web solo se permite la galeria: `ImageSource.camera` no esta disponible
-/// en el navegador. En movil se comprime para no saturar la red ni el servidor.
+/// En Web se usa el selector nativo del navegador: los moviles abren la camara
+/// directamente (atributo `capture`) y el escritorio conserva la galeria como
+/// alternativa. En movil se comprime para no saturar la red ni el servidor.
 class PhotoPickerService {
   PhotoPickerService({ImagePicker? picker}) : _picker = picker ?? ImagePicker();
 
@@ -20,8 +21,9 @@ class PhotoPickerService {
   static const int imageQuality = 80;
   static const double maxWidth = 1280;
 
-  /// La camara solo existe en Android/iOS; en Web se oculta la opcion.
-  static bool get supportsCamera => !kIsWeb;
+  /// La camara esta disponible en Android, iOS y Web (captura nativa del
+  /// navegador). La galeria queda siempre como alternativa.
+  static bool get supportsCamera => true;
 
   /// `true` mientras hay una captura o seleccion en curso. Evita que dos
   /// toques seguidos disparen `pickImage` en paralelo (Android lanza
@@ -29,7 +31,6 @@ class PhotoPickerService {
   bool get isPicking => _picking;
 
   Future<UploadFile?> pick(PhotoSource source) async {
-    if (source == PhotoSource.camera && kIsWeb) return null;
     // Serializa las llamadas: si ya hay una seleccion activa no se lanza otra.
     if (_picking) return null;
 
@@ -120,8 +121,12 @@ class PhotoPickerService {
       return 'Ya hay una seleccion en curso. Espera un momento e intenta de nuevo.';
     }
     if (source == PhotoSource.camera &&
-        (detalle.contains('permission') || detalle.contains('camera'))) {
-      return 'Permiso de camara denegado. Habilitalo en los ajustes de la aplicacion.';
+        (detalle.contains('permission') ||
+            detalle.contains('camera') ||
+            detalle.contains('notallowed'))) {
+      return kIsWeb
+          ? 'No se pudo abrir la camara. Revisa el permiso del navegador o usa Seleccionar de galeria.'
+          : 'Permiso de camara denegado. Habilitalo en los ajustes de la aplicacion.';
     }
     if (source == PhotoSource.gallery &&
         (detalle.contains('permission') ||

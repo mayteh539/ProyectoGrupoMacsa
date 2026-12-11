@@ -69,26 +69,33 @@ class PriorityBadge extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final catalog = ref.watch(ticketCatalogProvider).value;
-    final color =
-        catalogColor(catalog?.colorForPrioridad(prioridad)) ?? AppTheme.primary;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.flag_outlined, size: 14, color: color),
-        const SizedBox(width: 4),
-        Flexible(
-          child: Text(
-            catalog?.labelForPrioridad(prioridad) ?? labelFor(prioridad),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: color,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+    final palette = AppTheme.priorityColors(prioridad);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: palette.background,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: palette.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.flag_outlined, size: 13, color: palette.foreground),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              catalog?.labelForPrioridad(prioridad) ?? labelFor(prioridad),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: palette.foreground,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

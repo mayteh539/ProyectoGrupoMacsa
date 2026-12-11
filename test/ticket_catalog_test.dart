@@ -64,6 +64,10 @@ void main() {
       expect(PhotoPickerService.maxWidth, 1280);
     });
 
+    test('la camara esta disponible tambien en Web y conserva la galeria', () {
+      expect(PhotoPickerService.supportsCamera, isTrue);
+    });
+
     test('mensajes de error no exponen excepciones tecnicas', () {
       expect(
         PhotoPickerService.errorMessage(

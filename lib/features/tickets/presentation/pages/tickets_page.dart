@@ -3,13 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers/core_providers.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../notifications/presentation/widgets/notifications_bell.dart';
 import '../../domain/entities/ticket.dart';
 import '../providers/tickets_provider.dart';
-import '../widgets/tickets_kanban_board.dart';
+import '../widgets/tickets_board.dart';
 import 'create_ticket_page.dart';
 import 'ticket_detail_page.dart';
 
@@ -23,6 +24,7 @@ class TicketsPage extends ConsumerStatefulWidget {
 class _TicketsPageState extends ConsumerState<TicketsPage> {
   final _searchController = TextEditingController();
   Timer? _debounce;
+  bool _refrescando = false;
 
   @override
   void initState() {
@@ -82,8 +84,48 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
   }
 
   Future<void> _recargar() async {
-    await ref.read(ticketsProvider.notifier).refresh();
-    ref.invalidate(ticketSummaryProvider);
+    if (_refrescando) return;
+    setState(() => _refrescando = true);
+    try {
+      final nuevos = await ref.read(ticketsProvider.notifier).refresh();
+      ref.invalidate(ticketSummaryProvider);
+      if (nuevos.isNotEmpty) {
+        await _alertarNuevos(nuevos);
+      }
+    } catch (error) {
+      if (mounted) {
+        showAppSnackBar(context, 'No se pudo actualizar: $error', error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _refrescando = false);
+    }
+  }
+
+  /// Aviso visual y sonoro de los tickets que llegaron al refrescar. No se
+  /// muestra en la carga inicial ni al crear un ticket propio.
+  Future<void> _alertarNuevos(List<Ticket> nuevos) async {
+    if (!mounted) return;
+
+    final primero = nuevos.first;
+    final mensaje = nuevos.length == 1
+        ? 'Nuevo ticket ${primero.folio}: ${primero.asunto}'
+        : '${nuevos.length} tickets nuevos recibidos';
+
+    showAppSnackBar(context, mensaje);
+
+    final alerta = ref.read(ticketAlertServiceProvider);
+    final reproducida = await alerta.notifyNewTicket(
+      title: 'Macsa Tickets',
+      body: mensaje,
+      key: 'refresco-${primero.idTicket}',
+    );
+
+    if (!reproducida && alerta.usaSonidoDelNavegador && mounted) {
+      showAppSnackBar(
+        context,
+        'El navegador bloqueo el sonido. Toca la pantalla para habilitar las alertas.',
+      );
+    }
   }
 
   Widget _searchField() {
@@ -120,13 +162,136 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
     );
   }
 
+  Widget _contadorTitulo(String titulo, int? total, bool movil) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          titulo,
+          style: TextStyle(
+            fontSize: movil ? 16 : 18,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF191C1E),
+          ),
+        ),
+        if (total != null) ...[
+          const SizedBox(width: 8),
+          Tooltip(
+            message: total == 1 ? '1 ticket' : '$total tickets',
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppTheme.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '$total',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.primary,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _actualizarBoton({required bool texto}) {
+    final icono = _refrescando
+        ? const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : Icon(Icons.refresh_rounded, size: texto ? 18 : 20);
+
+    if (texto) {
+      return OutlinedButton.icon(
+        onPressed: _refrescando ? null : _recargar,
+        icon: icono,
+        label: const Text('Actualizar'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppTheme.primary,
+          side: const BorderSide(color: AppTheme.border),
+          minimumSize: const Size(0, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(10)),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+    }
+
+    return AppHeaderActionButton(
+      tooltip: 'Actualizar',
+      compact: true,
+      onPressed: _refrescando ? null : _recargar,
+      icon: icono,
+    );
+  }
+
+  Widget _nuevoTicketBoton({required double ancho, required bool movil}) {
+    // Muy angosto: solo el icono para no desplazar el titulo ni la campana.
+    if (ancho < 430) {
+      return IconButton(
+        tooltip: 'Nuevo ticket',
+        onPressed: _openCreate,
+        icon: const Icon(Icons.add_rounded, size: 20),
+        style: IconButton.styleFrom(
+          backgroundColor: AppTheme.primary,
+          foregroundColor: Colors.white,
+          hoverColor: Colors.white.withValues(alpha: 0.15),
+          minimumSize: const Size(38, 38),
+          maximumSize: const Size(38, 38),
+          padding: EdgeInsets.zero,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(10)),
+          ),
+        ),
+      );
+    }
+
+    final etiqueta = ancho >= 700 ? 'Nuevo ticket' : 'Nuevo';
+    return FilledButton.icon(
+      onPressed: _openCreate,
+      icon: const Icon(Icons.add_rounded, size: 18),
+      label: Text(etiqueta),
+      style: FilledButton.styleFrom(
+        backgroundColor: AppTheme.primary,
+        foregroundColor: Colors.white,
+        minimumSize: Size(0, movil ? 36 : 40),
+        padding: EdgeInsets.symmetric(horizontal: movil ? 10 : 14),
+        visualDensity: movil ? VisualDensity.compact : VisualDensity.standard,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(10)),
+        ),
+        textStyle: TextStyle(
+          fontSize: movil ? 12 : 13,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tickets = ref.watch(ticketsProvider);
+    final resumen = ref.watch(ticketSummaryProvider);
     final boardFilter = ref.watch(ticketBoardFilterProvider);
     final user = ref.watch(authProvider).user;
     final puedeCrear = user?.puedeCrearTicket ?? false;
-    final movil = MediaQuery.sizeOf(context).width < 600;
+    final ancho = MediaQuery.sizeOf(context).width;
+    final movil = ancho < 600;
+    // Encabezado: total general de tickets; si el resumen aun no responde se
+    // usa el total de la vista actual como respaldo.
+    final totalTickets = resumen.value?.total ?? tickets.value?.total;
 
     return Scaffold(
       appBar: AppBar(
@@ -140,76 +305,46 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
             fit: BoxFit.contain,
           ),
         ),
-        title: Text(
-          'Tickets',
-          style: TextStyle(
-            fontSize: movil ? 16 : 18,
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF191C1E),
-          ),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: _contadorTitulo('Tickets', totalTickets, movil),
         ),
         actions: [
+          Padding(
+            padding: EdgeInsets.only(right: ancho >= 700 ? 8 : 4),
+            child: _actualizarBoton(texto: ancho >= 700),
+          ),
           if (puedeCrear)
             Padding(
               padding: EdgeInsets.only(right: movil ? 4 : 8),
-              child: FilledButton.icon(
-                onPressed: _openCreate,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: Text(movil ? 'Nuevo' : 'Nuevo ticket'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.primary,
-                  foregroundColor: Colors.white,
-                  minimumSize: Size(0, movil ? 36 : 40),
-                  padding: EdgeInsets.symmetric(horizontal: movil ? 10 : 14),
-                  visualDensity: movil
-                      ? VisualDensity.compact
-                      : VisualDensity.standard,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(10)),
-                  ),
-                  textStyle: TextStyle(
-                    fontSize: movil ? 12 : 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+              child: _nuevoTicketBoton(ancho: ancho, movil: movil),
             ),
-          const NotificationsBell(),
+          NotificationsBell(compact: movil),
         ],
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                // En telefonos angostos el buscador ocupa todo el ancho y el
-                // filtro baja para que ningun texto quede cortado.
-                if (constraints.maxWidth < 430) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                if (constraints.maxWidth >= 1060) {
+                  return Row(
                     children: [
-                      _searchField(),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: SizedBox(
-                          width: 176,
-                          child: const _BoardFilterDropdown(),
-                        ),
-                      ),
+                      const Expanded(child: _BoardFilterBar()),
+                      const SizedBox(width: 12),
+                      SizedBox(width: 300, child: _searchField()),
                     ],
                   );
                 }
 
-                return Row(
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: _searchField()),
-                    const SizedBox(width: 10),
-                    SizedBox(
-                      width: movil ? 146 : 176,
-                      child: const _BoardFilterDropdown(),
-                    ),
+                    _searchField(),
+                    const SizedBox(height: 10),
+                    const _BoardFilterBar(),
                   ],
                 );
               },
@@ -253,7 +388,7 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
                   );
                 }
 
-                return TicketsKanbanBoard(
+                return TicketsBoard(
                   items: data.items,
                   filter: boardFilter,
                   onOpen: _openDetail,
@@ -271,96 +406,78 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
   }
 }
 
-class _BoardFilterDropdown extends ConsumerWidget {
-  const _BoardFilterDropdown();
+class _BoardFilterBar extends ConsumerWidget {
+  const _BoardFilterBar();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final seleccion = ref.watch(ticketBoardFilterProvider);
 
-    return PopupMenuButton<TicketBoardFilter>(
-      tooltip: 'Filtrar tickets',
-      initialValue: seleccion,
-      padding: EdgeInsets.zero,
-      position: PopupMenuPosition.under,
-      onSelected: (value) =>
-          ref.read(ticketBoardFilterProvider.notifier).select(value),
-      color: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      elevation: 6,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppTheme.border),
-      ),
-      itemBuilder: (context) => [
-        for (final opcion in TicketBoardFilter.values)
-          PopupMenuItem<TicketBoardFilter>(
-            value: opcion,
-            height: 42,
-            child: Row(
-              children: [
-                Icon(
-                  opcion == seleccion
-                      ? Icons.radio_button_checked_rounded
-                      : Icons.radio_button_unchecked_rounded,
-                  size: 18,
-                  color: opcion == seleccion
-                      ? AppTheme.accentTeal
-                      : AppTheme.secondary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    opcion.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: opcion == seleccion
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: AppTheme.ink,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.filter_alt_outlined,
-              size: 18,
-              color: AppTheme.secondary,
-            ),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Text(
-                seleccion.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.ink,
-                ),
-              ),
-            ),
-            const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 20,
-              color: AppTheme.secondary,
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var i = 0; i < TicketBoardFilter.values.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            _BoardFilterButton(
+              label: TicketBoardFilter.values[i].label,
+              selected: seleccion == TicketBoardFilter.values[i],
+              onTap: () => ref
+                  .read(ticketBoardFilterProvider.notifier)
+                  .select(TicketBoardFilter.values[i]),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _BoardFilterButton extends StatelessWidget {
+  const _BoardFilterButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          hoverColor: selected
+              ? AppTheme.primary.withValues(alpha: 0.90)
+              : AppTheme.surfaceSubtle,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: selected ? AppTheme.primary : Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: selected ? AppTheme.primary : AppTheme.border,
+              ),
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: selected ? Colors.white : AppTheme.ink,
+              ),
+            ),
+          ),
         ),
       ),
     );

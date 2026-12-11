@@ -46,6 +46,58 @@ const _pendientesEstados = <String>{'ABIERTO', 'ASIGNADO'};
 const _resueltosEstados = <String>{'RESUELTO', 'CERRADO'};
 const _terminadosEstados = <String>{'RESUELTO', 'CERRADO', 'CANCELADO'};
 
+/// Orden logico de los estados en el tablero: primero lo pendiente, despues lo
+/// que esta en proceso, luego lo resuelto y al final lo cancelado, de modo que
+/// cientos de tickets no queden mezclados sin criterio.
+int grupoEstadoTicket(String estado) => switch (estado) {
+  'ABIERTO' || 'ASIGNADO' => 0,
+  'EN_PROCESO' => 1,
+  'RESUELTO' || 'CERRADO' => 2,
+  'CANCELADO' => 3,
+  _ => 4,
+};
+
+/// Ordena por llegada/solicitud (fecha de creacion, mas reciente primero) y
+/// agrupa por estado, garantizando una secuencia clara y predecible sin
+/// importar el orden en que la API entregue los registros. Se usa descendente
+/// para que "Cargar mas" siga anadiendo registros antiguos sin saltos.
+List<Ticket> ordenarTicketsPorLlegada(Iterable<Ticket> items) {
+  final lista = items.toList()..sort(_compararTickets);
+  return lista;
+}
+
+int _compararTickets(Ticket a, Ticket b) {
+  final porGrupo = grupoEstadoTicket(a.estado)
+      .compareTo(grupoEstadoTicket(b.estado));
+  if (porGrupo != 0) return porGrupo;
+
+  final fechaA = DateTime.tryParse(a.fechaCreacion);
+  final fechaB = DateTime.tryParse(b.fechaCreacion);
+  if (fechaA != null && fechaB != null) {
+    final porFecha = fechaB.compareTo(fechaA);
+    if (porFecha != 0) return porFecha;
+  } else if (fechaA != null) {
+    return -1;
+  } else if (fechaB != null) {
+    return 1;
+  }
+
+  return a.idTicket.compareTo(b.idTicket);
+}
+
+/// Devuelve los tickets que no existian en la lista anterior. Se usa para
+/// sonar la alerta solo cuando realmente llego un ticket nuevo, no en cada
+/// refresco ni al cambiar de filtro.
+List<Ticket> ticketsNuevos(
+  Iterable<Ticket> anteriores,
+  Iterable<Ticket> actuales,
+) {
+  final idsAnteriores = anteriores.map((ticket) => ticket.idTicket).toSet();
+  return actuales
+      .where((ticket) => !idsAnteriores.contains(ticket.idTicket))
+      .toList();
+}
+
 final ticketBoardFilterProvider =
     NotifierProvider<TicketBoardFilterNotifier, TicketBoardFilter>(
       TicketBoardFilterNotifier.new,
@@ -128,8 +180,10 @@ class TicketsNotifier extends AsyncNotifier<TicketsPageData> {
   TicketFilter _filterSinEstado() =>
       ref.read(ticketFilterProvider).copyWith(clearEstado: true);
 
-  List<Ticket> _aplicarFiltro(List<Ticket> items, TicketBoardFilter filter) =>
-      items.where(filter.matches).toList();
+  List<Ticket> _aplicarFiltro(
+    Iterable<Ticket> items,
+    TicketBoardFilter filter,
+  ) => ordenarTicketsPorLlegada(items.where(filter.matches));
 
   @override
   Future<TicketsPageData> build() async {
@@ -148,13 +202,19 @@ class TicketsNotifier extends AsyncNotifier<TicketsPageData> {
     );
   }
 
-  Future<void> refresh() async {
+  /// Refresca la primera pagina y devuelve los tickets que llegaron desde la
+  /// ultima consulta (lista vacia en la carga inicial o tras un error).
+  Future<List<Ticket>> refresh() async {
+    final previos = state.value;
     final filter = _filterSinEstado();
     final boardFilter = ref.read(ticketBoardFilterProvider);
     final result = await ref
         .read(ticketsRepositoryProvider)
         .list(filter: filter, page: 1, limit: _pageSize);
     final items = _aplicarFiltro(result.data, boardFilter);
+    final nuevos = previos == null
+        ? const <Ticket>[]
+        : ticketsNuevos(previos.items, items);
 
     state = AsyncData(
       TicketsPageData(
@@ -164,6 +224,8 @@ class TicketsNotifier extends AsyncNotifier<TicketsPageData> {
         total: items.length,
       ),
     );
+
+    return nuevos;
   }
 
   Future<void> loadMore() async {
@@ -184,7 +246,7 @@ class TicketsNotifier extends AsyncNotifier<TicketsPageData> {
 
     state = AsyncData(
       current.copyWith(
-        items: [...current.items, ...items],
+        items: ordenarTicketsPorLlegada([...current.items, ...items]),
         page: result.page,
         totalPages: result.totalPages,
         total: current.items.length + items.length,

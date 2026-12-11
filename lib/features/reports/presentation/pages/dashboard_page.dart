@@ -23,7 +23,6 @@ class DashboardPage extends ConsumerStatefulWidget {
 
 class _DashboardPageState extends ConsumerState<DashboardPage> {
   Timer? _autoRefresh;
-  DateTime _ultimaActualizacion = DateTime.now();
 
   @override
   void initState() {
@@ -31,7 +30,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     // Además de los eventos Socket.io, el centro de mando se actualiza solo
     // para reflejar cambios que no generan notificacion.
     _autoRefresh = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) _refresh(silent: true);
+      if (mounted) _refresh();
     });
   }
 
@@ -41,23 +40,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     super.dispose();
   }
 
-  Future<void> _refresh({bool silent = false}) async {
+  Future<void> _refresh() async {
     ref.invalidate(dashboardTicketsProvider);
     try {
       await ref.read(dashboardTicketsProvider.future);
-      if (mounted && !silent) {
-        setState(() => _ultimaActualizacion = DateTime.now());
-      }
     } catch (_) {
       // AppErrorView ya muestra el detalle del error.
-    }
-  }
-
-  /// Los filtros ya estan dentro de `dashboardTicketsProvider`, así que al
-  /// cambiarlos Riverpod vuelve a consultar la API automáticamente.
-  void _onFiltroCambiado() {
-    if (mounted) {
-      setState(() => _ultimaActualizacion = DateTime.now());
     }
   }
 
@@ -104,9 +92,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             _FilterBar(
               filter: filter,
               departamentos: departamentos,
-              ultimaActualizacion: _ultimaActualizacion,
               onRefresh: _refresh,
-              onFilterChanged: _onFiltroCambiado,
             ),
             const SizedBox(height: 16),
             snapshotAsync.when(
@@ -274,16 +260,12 @@ class _FilterBar extends ConsumerWidget {
   const _FilterBar({
     required this.filter,
     required this.departamentos,
-    required this.ultimaActualizacion,
     required this.onRefresh,
-    required this.onFilterChanged,
   });
 
   final DashboardFilterState filter;
   final List<Departamento> departamentos;
-  final DateTime ultimaActualizacion;
-  final Future<void> Function({bool silent}) onRefresh;
-  final VoidCallback onFilterChanged;
+  final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -318,7 +300,6 @@ class _FilterBar extends ConsumerWidget {
         return;
       }
       notifier.setPeriod(period);
-      onFilterChanged();
     }
 
     return Container(
@@ -414,36 +395,7 @@ class _FilterBar extends ConsumerWidget {
                       nombre: opcion.nombre,
                     );
                   }
-                  onFilterChanged();
                 },
-              ),
-            ),
-          ),
-          Tooltip(
-            message: 'Actualizar indicadores ahora',
-            child: InkWell(
-              onTap: () => onRefresh(),
-              borderRadius: BorderRadius.circular(999),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.refresh_rounded,
-                      size: 15,
-                      color: colorScheme.primary,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      formatHora(ultimaActualizacion.toIso8601String()),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
               ),
             ),
           ),

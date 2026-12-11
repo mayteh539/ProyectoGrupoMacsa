@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:macsa_tickets_app/core/utils/honduras_time.dart';
 import 'package:macsa_tickets_app/core/widgets/honduras_clock.dart';
 
 Widget _headerHarness({
@@ -91,6 +92,22 @@ void main() {
     expect(encontrado, isTrue, reason: 'No se encontro el texto de la hora.');
 
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('usa icono distinto para manana, tarde y noche', () {
+    expect(
+      HondurasClock.iconForPhase(DayPhase.morning),
+      Icons.wb_sunny_outlined,
+    );
+    expect(
+      HondurasClock.iconForPhase(DayPhase.afternoon),
+      Icons.wb_sunny_rounded,
+    );
+    expect(HondurasClock.iconForPhase(DayPhase.night), Icons.nightlight_round);
+    expect(
+      HondurasClock.iconForPhase(DayPhase.morning),
+      isNot(HondurasClock.iconForPhase(DayPhase.afternoon)),
+    );
   });
 
   for (final ancho in <double>[320, 360, 600]) {

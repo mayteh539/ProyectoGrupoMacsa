@@ -5,6 +5,7 @@ import '../config/app_config.dart';
 import '../network/api_client.dart';
 import '../services/notification_service.dart';
 import '../services/push_notification_service.dart';
+import '../services/ticket_alert_service.dart';
 import '../sockets/socket_service.dart';
 import '../storage/token_storage.dart';
 
@@ -47,6 +48,10 @@ final socketServiceProvider = Provider<SocketService>((ref) {
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {
   return NotificationService.instance;
+});
+
+final ticketAlertServiceProvider = Provider<TicketAlertService>((ref) {
+  return TicketAlertService(ref.watch(notificationServiceProvider));
 });
 
 final pushNotificationServiceProvider = Provider<PushNotificationService>((
