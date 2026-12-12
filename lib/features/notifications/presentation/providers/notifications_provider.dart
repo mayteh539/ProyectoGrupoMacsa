@@ -171,9 +171,7 @@ class NotificationsNotifier extends AsyncNotifier<NotificationsState> {
         )
         .length;
     final noLeidas =
-        actual.noLeidas -
-        noLeidasRetiradas +
-        (notificacion.leida ? 0 : 1);
+        actual.noLeidas - noLeidasRetiradas + (notificacion.leida ? 0 : 1);
 
     state = AsyncData(
       actual.copyWith(

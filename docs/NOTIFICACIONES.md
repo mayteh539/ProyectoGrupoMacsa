@@ -110,3 +110,21 @@ Notas:
 Si un mismo ticket llega por Socket.io y por FCM, `NotificationService` evita
 reproducir dos alertas usando `alert_key` (o el id del evento) durante 8
 segundos.
+
+## Aviso de ticket resuelto al solicitante
+
+Cuando el tecnico marca el ticket como `RESUELTO`:
+
+- `AppShell` consulta el detalle y solo emite la alerta si el usuario es el
+  solicitante dueno del ticket. La firma `id_ticket:fecha_resolucion` evita
+  repetir el aviso para el mismo cambio.
+- Se reproduce el sonido configurado (Web con `AudioElement`; Android/iOS con
+  notificacion local y `ticket_alert.wav`) y se muestra un aviso morado en
+  pantalla (`#F5F3FF` de fondo, borde `#DDD6FE`, texto `#6D28D9`).
+- Se agrega a la bandeja un aviso provisional `TICKET_RESUELTO`. Si el backend
+  tambien envia su notificacion, el aviso local se reemplaza para no duplicar
+  filas.
+- La tarjeta de confirmacion del detalle invita a **Si, quedo bien** (cierra el
+  ticket y abre la encuesta de satisfaccion) o **No, sigue el problema**
+  (reabre el ticket con el motivo indicado).
+

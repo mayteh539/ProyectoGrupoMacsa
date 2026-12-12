@@ -94,20 +94,29 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  test('usa icono distinto para amanecer, dia y noche', () {
+  test('usa un icono distinto para cada franja horaria', () {
     expect(
       HondurasClock.iconForPhase(DayPhase.sunrise),
       Icons.wb_twilight_rounded,
     );
-    expect(HondurasClock.iconForPhase(DayPhase.day), Icons.wb_sunny_rounded);
-    expect(HondurasClock.iconForPhase(DayPhase.night), Icons.dark_mode_rounded);
     expect(
-      HondurasClock.iconForPhase(DayPhase.sunrise),
-      isNot(HondurasClock.iconForPhase(DayPhase.day)),
+      HondurasClock.iconForPhase(DayPhase.morning),
+      Icons.wb_sunny_rounded,
     );
+    expect(HondurasClock.iconForPhase(DayPhase.noon), Icons.light_mode_rounded);
+    expect(
+      HondurasClock.iconForPhase(DayPhase.sunset),
+      Icons.wb_sunny_outlined,
+    );
+    expect(HondurasClock.iconForPhase(DayPhase.night), Icons.dark_mode_rounded);
+
+    final icons = {
+      for (final phase in DayPhase.values) HondurasClock.iconForPhase(phase),
+    };
+    expect(icons, hasLength(DayPhase.values.length));
   });
 
-  for (final ancho in <double>[320, 360, 600]) {
+  for (final ancho in <double>[280, 320, 360, 600]) {
     testWidgets(
       'el encabezado compacto no desborda ni tapa contenido a $ancho px',
       (tester) async {

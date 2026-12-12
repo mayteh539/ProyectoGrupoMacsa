@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/models/upload_file.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/services/image_upload_validator.dart';
 import '../../../../core/services/photo_picker_service.dart';
+import '../../../../core/services/web_camera_capture.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_network_image.dart';
@@ -406,7 +408,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(acepta ? 'Confirmar solucion' : 'El problema persiste'),
+        title: Text(acepta ? 'Confirmar solución' : 'El problema persiste'),
         content: SizedBox(
           width: responsiveDialogWidth(dialogContext),
           child: Column(
@@ -537,14 +539,102 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
   }
 
   Future<void> _addAttachment(Ticket ticket, PhotoSource source) async {
+    if (source == PhotoSource.gallery) {
+      await _attachFromGallery(ticket);
+    } else {
+      await _attachFromCamera(ticket);
+    }
+  }
+
+  /// Camara: en Web se usa la vista previa del navegador (verifica que exista
+  /// un dispositivo de video); en Android/iOS se consulta el hardware y luego
+  /// se abre la camara nativa. Cualquier fallo ofrece la galeria como salida.
+  Future<void> _attachFromCamera(Ticket ticket) async {
     try {
-      final imagen = await _photoPicker.pick(source);
-      if (imagen == null) return;
-      final validationError = ImageUploadValidator.validate(imagen);
-      if (validationError != null) {
-        _notify(validationError, error: true);
+      if (WebCameraCapture.isSupported) {
+        final result = await WebCameraCapture.takePhoto(context);
+        if (!mounted) return;
+        if (result.file != null) {
+          await _saveAttachment(ticket, result.file!);
+        } else if (result.galleryRequested) {
+          await _attachFromGallery(ticket);
+        } else if (result.failure != null) {
+          _offerGallery(ticket, result.failure!);
+        } else {
+          _notify('No se tomó ninguna foto. La evidencia no se adjuntó.');
+        }
         return;
       }
+
+      if (!await _photoPicker.hasCamera()) {
+        if (!mounted) return;
+        _offerGallery(ticket, PhotoFailure.cameraUnavailable);
+        return;
+      }
+
+      final imagen = await _photoPicker.pick(PhotoSource.camera);
+      if (!mounted) return;
+      if (imagen == null) {
+        _notify('No se tomó ninguna foto. La evidencia no se adjuntó.');
+        return;
+      }
+      await _saveAttachment(ticket, imagen);
+    } on PhotoPickerException catch (error) {
+      if (!mounted) return;
+      if (error.failure == PhotoFailure.busy) {
+        _notify(error.message, error: true);
+      } else {
+        _offerGallery(ticket, error.failure);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _offerGallery(ticket, PhotoFailure.failed);
+    }
+  }
+
+  Future<void> _attachFromGallery(Ticket ticket) async {
+    try {
+      final imagen = await _photoPicker.pick(PhotoSource.gallery);
+      if (!mounted) return;
+      if (imagen == null) {
+        _notify('No se seleccionó ninguna imagen.');
+        return;
+      }
+      await _saveAttachment(ticket, imagen);
+    } on PhotoPickerException catch (error) {
+      if (!mounted) return;
+      _notify(error.message, error: true);
+    } catch (error) {
+      if (!mounted) return;
+      _notify(
+        PhotoPickerService.errorMessage(error, PhotoSource.gallery),
+        error: true,
+      );
+    }
+  }
+
+  /// Aviso claro con accion directa para continuar desde la galeria.
+  void _offerGallery(Ticket ticket, PhotoFailure failure) {
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      PhotoPickerException.messageFor(failure, PhotoSource.camera),
+      error: failure != PhotoFailure.cameraUnavailable,
+      duration: const Duration(seconds: 8),
+      action: SnackBarAction(
+        label: 'Usar galería',
+        onPressed: () => _attachFromGallery(ticket),
+      ),
+    );
+  }
+
+  Future<void> _saveAttachment(Ticket ticket, UploadFile imagen) async {
+    final validationError = ImageUploadValidator.validate(imagen);
+    if (validationError != null) {
+      _notify(validationError, error: true);
+      return;
+    }
+    try {
       await _run(
         () => ref
             .read(ticketActionsProvider)
@@ -555,7 +645,8 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
       );
       _notify('Evidencia adjuntada correctamente');
     } catch (error) {
-      _notify(PhotoPickerService.errorMessage(error, source), error: true);
+      if (!mounted) return;
+      _notify(error.toString(), error: true);
     }
   }
 
@@ -705,14 +796,11 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
           children: [
             Row(
               children: [
-                const Icon(
-                  Icons.mark_email_read_outlined,
-                  color: AppTheme.resolved,
-                ),
+                const Icon(Icons.verified_outlined, color: AppTheme.resolved),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Tu ticket fue marcado como resuelto',
+                    '¡Ticket resuelto por el técnico!',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: AppTheme.resolved,
@@ -723,9 +811,8 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'El tecnico ya atendio y marco el problema como resuelto. '
-              'Confirma si quedo bien para cerrar el ticket y responder la '
-              'encuesta, o reporta si el problema sigue.',
+              'El técnico ha solucionado el problema. Confirma si quedó bien '
+              'para cerrar definitivamente o reportar si continúa la falla.',
               style: TextStyle(color: AppTheme.resolved, height: 1.4),
             ),
             const SizedBox(height: 12),
@@ -742,18 +829,19 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                       ? null
                       : () => _registerConformity(ticket, acepta: true),
                   icon: const Icon(Icons.verified_rounded),
-                  label: const Text('Si, quedo bien'),
+                  label: const Text('Confirmar solución'),
                 ),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppTheme.resolved,
+                    backgroundColor: Colors.white,
+                    foregroundColor: AppTheme.danger,
                     side: const BorderSide(color: AppTheme.resolvedBorder),
                   ),
                   onPressed: _busy
                       ? null
                       : () => _registerConformity(ticket, acepta: false),
                   icon: const Icon(Icons.report_problem_outlined),
-                  label: const Text('No, sigue el problema'),
+                  label: const Text('Reportar falla'),
                 ),
               ],
             ),
@@ -771,6 +859,12 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
+        // Banner superior: el solicitante ve de inmediato que el tecnico ya
+        // resolvio y puede confirmar o reportar la falla sin bajar la pagina.
+        if (ticket.pendienteConformidad && (user?.isSolicitante ?? false)) ...[
+          _buildResolvedNotice(ticket, theme),
+          const SizedBox(height: 16),
+        ],
         Card(
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -825,10 +919,6 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             ),
           ),
         ),
-        if (ticket.pendienteConformidad && (user?.isSolicitante ?? false)) ...[
-          const SizedBox(height: 16),
-          _buildResolvedNotice(ticket, theme),
-        ],
         if (ticket.estaEnPausa) ...[
           const SizedBox(height: 16),
           Card(
@@ -966,6 +1056,14 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                       ? 'Aceptada por el solicitante'
                       : 'Rechazada · el problema persiste',
                   icon: Icons.verified_outlined,
+                ),
+              if (ticket.fechaConformidad != null)
+                InfoRow(
+                  label: 'Fecha de conformidad',
+                  value:
+                      '${formatFecha(ticket.fechaConformidad)} '
+                      '(hora de Honduras)',
+                  icon: Icons.schedule_rounded,
                 ),
               if (ticket.motivoRechazo?.trim().isNotEmpty == true)
                 InfoRow(
@@ -1352,18 +1450,19 @@ class _ActionBar extends StatelessWidget {
               ),
               onPressed: busy ? null : () => onConformity(true),
               icon: const Icon(Icons.verified_rounded),
-              label: const Text('Si, quedo bien'),
+              label: const Text('Confirmar solución'),
             ),
           );
           actions.add(
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.resolved,
+                backgroundColor: Colors.white,
+                foregroundColor: AppTheme.danger,
                 side: const BorderSide(color: AppTheme.resolvedBorder),
               ),
               onPressed: busy ? null : () => onConformity(false),
               icon: const Icon(Icons.report_problem_outlined),
-              label: const Text('Sigue el problema'),
+              label: const Text('Reportar falla'),
             ),
           );
         }
@@ -1413,7 +1512,7 @@ class _ActionBar extends StatelessWidget {
                         children: [
                           ListTile(
                             leading: const Icon(Icons.photo_library_outlined),
-                            title: const Text('Seleccionar de galeria'),
+                            title: const Text('Seleccionar de galería'),
                             onTap: () {
                               Navigator.of(sheetContext).pop();
                               onAttach(PhotoSource.gallery);
@@ -1422,7 +1521,7 @@ class _ActionBar extends StatelessWidget {
                           if (PhotoPickerService.supportsCamera)
                             ListTile(
                               leading: const Icon(Icons.photo_camera_outlined),
-                              title: const Text('Tomar foto con camara'),
+                              title: const Text('Tomar foto con cámara'),
                               onTap: () {
                                 Navigator.of(sheetContext).pop();
                                 onAttach(PhotoSource.camera);

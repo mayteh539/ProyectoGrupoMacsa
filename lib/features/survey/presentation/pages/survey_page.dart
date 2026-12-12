@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/models/upload_file.dart';
 import '../../../../core/services/image_upload_validator.dart';
 import '../../../../core/services/photo_picker_service.dart';
+import '../../../../core/services/web_camera_capture.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../tickets/presentation/providers/tickets_provider.dart';
@@ -47,15 +48,46 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
 
   Future<void> _pickFoto(PhotoSource source) async {
     try {
-      final foto = await _photoPicker.pick(source);
-      if (foto == null || !mounted) return;
-      final error = ImageUploadValidator.validate(foto);
-      if (error != null) {
+      if (source == PhotoSource.camera && WebCameraCapture.isSupported) {
+        final result = await WebCameraCapture.takePhoto(context);
         if (!mounted) return;
-        showAppSnackBar(context, error, error: true);
+        if (result.file != null) {
+          _setFoto(result.file!);
+        } else if (result.galleryRequested) {
+          await _pickFoto(PhotoSource.gallery);
+        } else if (result.failure != null) {
+          _offerGallery(result.failure!);
+        } else {
+          showAppSnackBar(context, 'No se tomó ninguna foto.');
+        }
         return;
       }
-      setState(() => _foto = ImageUploadValidator.normalize(foto));
+
+      if (source == PhotoSource.camera && !await _photoPicker.hasCamera()) {
+        if (!mounted) return;
+        _offerGallery(PhotoFailure.cameraUnavailable);
+        return;
+      }
+
+      final foto = await _photoPicker.pick(source);
+      if (!mounted) return;
+      if (foto == null) {
+        showAppSnackBar(
+          context,
+          source == PhotoSource.camera
+              ? 'No se tomó ninguna foto.'
+              : 'No se seleccionó ninguna imagen.',
+        );
+        return;
+      }
+      _setFoto(foto);
+    } on PhotoPickerException catch (error) {
+      if (!mounted) return;
+      if (error.failure == PhotoFailure.busy) {
+        showAppSnackBar(context, error.message, error: true);
+      } else {
+        _offerGallery(error.failure);
+      }
     } catch (error) {
       if (!mounted) return;
       showAppSnackBar(
@@ -64,6 +96,30 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
         error: true,
       );
     }
+  }
+
+  void _setFoto(UploadFile foto) {
+    if (!mounted) return;
+    final error = ImageUploadValidator.validate(foto);
+    if (error != null) {
+      showAppSnackBar(context, error, error: true);
+      return;
+    }
+    setState(() => _foto = ImageUploadValidator.normalize(foto));
+  }
+
+  void _offerGallery(PhotoFailure failure) {
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      PhotoPickerException.messageFor(failure, PhotoSource.camera),
+      error: failure != PhotoFailure.cameraUnavailable,
+      duration: const Duration(seconds: 8),
+      action: SnackBarAction(
+        label: 'Usar galería',
+        onPressed: () => _pickFoto(PhotoSource.gallery),
+      ),
+    );
   }
 
   Future<void> _enviar() async {
@@ -323,7 +379,7 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
                                 icon: const Icon(Icons.photo_library_outlined),
                                 label: Text(
                                   _foto == null
-                                      ? 'Seleccionar de galeria'
+                                      ? 'Seleccionar de galería'
                                       : 'Cambiar imagen',
                                 ),
                               ),
@@ -334,7 +390,7 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
                                       ? null
                                       : () => _pickFoto(PhotoSource.camera),
                                   icon: const Icon(Icons.photo_camera_outlined),
-                                  label: const Text('Tomar foto con camara'),
+                                  label: const Text('Tomar foto con cámara'),
                                 ),
                             ],
                           ),

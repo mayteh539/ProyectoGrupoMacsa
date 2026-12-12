@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../models/upload_file.dart';
+import 'photo_picker_service.dart';
 
 /// En Android/iOS la captura la resuelve la camara nativa de `image_picker`.
 class WebCameraCapture {
@@ -8,5 +8,7 @@ class WebCameraCapture {
 
   static bool get isSupported => false;
 
-  static Future<UploadFile?> takePhoto(BuildContext context) async => null;
+  static Future<PhotoCaptureResult> takePhoto(BuildContext context) async {
+    return const PhotoCaptureResult.failed(PhotoFailure.cameraUnavailable);
+  }
 }

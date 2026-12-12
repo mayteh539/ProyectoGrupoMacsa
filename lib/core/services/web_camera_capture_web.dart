@@ -7,23 +7,52 @@ import 'package:universal_html/html.dart' as html;
 
 import '../models/upload_file.dart';
 import '../theme/app_theme.dart';
+import 'photo_picker_service.dart';
 
 /// Captura una foto con la camara del navegador (Web/PC).
 ///
-/// Usa `getUserMedia` con vista previa en vivo. Si la persona cancela o el
-/// navegador no tiene camara/permiso, devuelve `null` y la pantalla conserva
-/// "Seleccionar de galeria" como alternativa.
+/// Usa `getUserMedia` con vista previa en vivo. Antes de abrir comprueba que
+/// exista al menos un dispositivo de video y devuelve un resultado tipado para
+/// distinguir cancelacion, permiso denegado, ausencia de camara u otro fallo.
+/// La pantalla que la invoca conserva "Seleccionar de galeria" como salida.
 class WebCameraCapture {
   WebCameraCapture._();
 
   static bool get isSupported => true;
 
-  static Future<UploadFile?> takePhoto(BuildContext context) {
-    return showDialog<UploadFile>(
+  static Future<PhotoCaptureResult> takePhoto(BuildContext context) async {
+    final disponible = await _camaraDisponible();
+    if (!disponible) {
+      return const PhotoCaptureResult.failed(PhotoFailure.cameraUnavailable);
+    }
+    if (!context.mounted) return const PhotoCaptureResult.cancelled();
+
+    final result = await showDialog<PhotoCaptureResult>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const _WebCameraDialog(),
     );
+    return result ?? const PhotoCaptureResult.cancelled();
+  }
+
+  /// Enumera los dispositivos de video antes de abrir la vista previa.
+  ///
+  /// Si el navegador no permite enumerar (por ejemplo, por una politica de
+  /// privacidad), se deja avanzar al dialogo para que `getUserMedia` explique
+  /// el motivo real con un mensaje controlado.
+  static Future<bool> _camaraDisponible() async {
+    try {
+      final mediaDevices = html.window.navigator.mediaDevices;
+      if (mediaDevices == null) return false;
+      final devices = await mediaDevices.enumerateDevices();
+      if (devices.isEmpty) return false;
+      return devices.any((device) {
+        final info = device as html.MediaDeviceInfo;
+        return info.kind == 'videoinput';
+      });
+    } catch (_) {
+      return true;
+    }
   }
 }
 
@@ -41,6 +70,7 @@ class _WebCameraDialogState extends State<_WebCameraDialog> {
   bool _lista = false;
   bool _capturando = false;
   String? _error;
+  PhotoFailure _failure = PhotoFailure.failed;
 
   @override
   void initState() {
@@ -87,7 +117,11 @@ class _WebCameraDialogState extends State<_WebCameraDialog> {
       if (mounted) setState(() => _lista = true);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = _mensajeError(error));
+      final detalle = _clasificarError(error);
+      setState(() {
+        _failure = detalle.failure;
+        _error = detalle.mensaje;
+      });
     }
   }
 
@@ -113,37 +147,53 @@ class _WebCameraDialogState extends State<_WebCameraDialog> {
 
       if (!mounted) return;
       Navigator.of(context).pop(
-        UploadFile(
-          name: 'camara-${DateTime.now().millisecondsSinceEpoch}.jpg',
-          bytes: bytes,
-          mimeType: 'image/jpeg',
+        PhotoCaptureResult.captured(
+          UploadFile(
+            name: 'camara-${DateTime.now().millisecondsSinceEpoch}.jpg',
+            bytes: bytes,
+            mimeType: 'image/jpeg',
+          ),
         ),
       );
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _capturando = false;
+        _failure = PhotoFailure.failed;
         _error = 'No se pudo capturar la foto. Intenta de nuevo o usa Seleccionar de galeria.';
       });
     }
   }
 
-  String _mensajeError(Object error) {
+  ({PhotoFailure failure, String mensaje}) _clasificarError(Object error) {
     final detalle = error.toString().toLowerCase();
     if (detalle.contains('notallowed') ||
         detalle.contains('permission') ||
         detalle.contains('denied')) {
-      return 'Permiso de camara denegado. Habilitalo en el navegador o usa Seleccionar de galeria.';
+      return (
+        failure: PhotoFailure.permissionDenied,
+        mensaje: 'Permiso de camara denegado. Habilitalo en el navegador o usa Seleccionar de galeria.',
+      );
     }
     if (detalle.contains('notfound') ||
         detalle.contains('overconstrained') ||
         detalle.contains('sin mediadevices')) {
-      return 'No se encontro una camara disponible. Usa Seleccionar de galeria.';
+      return (
+        failure: PhotoFailure.cameraUnavailable,
+        mensaje:
+            'No se encontro una camara disponible. Usa Seleccionar de galeria.',
+      );
     }
     if (detalle.contains('notreadable')) {
-      return 'La camara esta en uso por otra aplicacion. Cierrala e intenta de nuevo.';
+      return (
+        failure: PhotoFailure.cameraBusy,
+        mensaje: 'La camara esta en uso por otra aplicacion. Cierrala e intenta de nuevo o usa la galeria.',
+      );
     }
-    return 'No se pudo abrir la camara. Usa Seleccionar de galeria.';
+    return (
+      failure: PhotoFailure.failed,
+      mensaje: 'No se pudo abrir la camara. Usa Seleccionar de galeria.',
+    );
   }
 
   void _detenerCamara() {
@@ -156,6 +206,14 @@ class _WebCameraDialogState extends State<_WebCameraDialog> {
   void dispose() {
     _detenerCamara();
     super.dispose();
+  }
+
+  void _cancelar() {
+    Navigator.of(context).pop(const PhotoCaptureResult.cancelled());
+  }
+
+  void _usarGaleria() {
+    Navigator.of(context).pop(PhotoCaptureResult.galleryFallback(_failure));
   }
 
   @override
@@ -171,10 +229,11 @@ class _WebCameraDialogState extends State<_WebCameraDialog> {
         constraints: const BoxConstraints(maxWidth: 560),
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               Row(
                 children: [
                   const Icon(
@@ -193,7 +252,7 @@ class _WebCameraDialogState extends State<_WebCameraDialog> {
                   ),
                   IconButton(
                     tooltip: 'Cerrar',
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: _cancelar,
                     icon: const Icon(Icons.close_rounded),
                   ),
                 ],
@@ -228,37 +287,64 @@ class _WebCameraDialogState extends State<_WebCameraDialog> {
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(tieneError ? 'Cerrar' : 'Cancelar'),
+              if (tieneError) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: _cancelar,
+                    child: const Text('Cerrar'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _usarGaleria,
+                    icon: const Icon(Icons.photo_library_outlined, size: 18),
+                    label: const Text('Usar galería'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.primary,
+                      foregroundColor: Colors.white,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: !_lista || _capturando ? null : _capturar,
-                      icon: _capturando
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.camera_alt_rounded, size: 18),
-                      label: Text(_capturando ? 'Capturando...' : 'Capturar'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: Colors.white,
+                ),
+              ] else
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _cancelar,
+                        child: const Text('Cancelar'),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: !_lista || _capturando ? null : _capturar,
+                        icon: _capturando
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.camera_alt_rounded,
+                                size: 18,
+                              ),
+                        label: Text(
+                          _capturando ? 'Capturando...' : 'Capturar',
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),

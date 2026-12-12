@@ -585,21 +585,25 @@ class _EstadoChip extends StatelessWidget {
       'CANCELADO' => 'Cancelado',
       _ => StatusBadge.labelFor(estado),
     };
+    // "Resuelto" se muestra igual en toda la lista, sin importar si el
+    // backend lo entrega como RESUELTO o CERRADO, para que el solicitante
+    // reconozca el morado del aviso de conformidad.
+    final esResuelto = estado == 'RESUELTO' || estado == 'CERRADO';
     final color = switch (estado) {
       'ABIERTO' || 'ASIGNADO' => AppTheme.primary,
       'EN_PROCESO' => AppTheme.accentTeal,
-      'RESUELTO' => AppTheme.resolved,
-      'CERRADO' => AppTheme.accentBlue,
+      'RESUELTO' || 'CERRADO' => AppTheme.resolved,
       'CANCELADO' => AppTheme.secondary,
       _ => AppTheme.secondary,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: estado == 'RESUELTO'
+        color: esResuelto
             ? AppTheme.resolvedSoft
             : color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(999),
+        border: esResuelto ? Border.all(color: AppTheme.resolvedBorder) : null,
       ),
       child: Text(
         label,

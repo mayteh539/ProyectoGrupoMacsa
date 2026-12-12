@@ -120,12 +120,12 @@ class DashboardTrendChart extends StatelessWidget {
               ],
               isCurved: true,
               curveSmoothness: 0.2,
-              color: AppTheme.primary,
+              color: AppTheme.chartBar,
               barWidth: 2.5,
               dotData: FlDotData(show: points.length <= 10),
               belowBarData: BarAreaData(
                 show: true,
-                color: AppTheme.primary.withValues(alpha: 0.10),
+                color: AppTheme.chartBar.withValues(alpha: 0.10),
               ),
             ),
             LineChartBarData(
@@ -135,8 +135,9 @@ class DashboardTrendChart extends StatelessWidget {
               ],
               isCurved: true,
               curveSmoothness: 0.2,
-              color: AppTheme.accentTeal,
+              color: AppTheme.chartBarSoft,
               barWidth: 2.5,
+              dashArray: const [6, 4],
               dotData: const FlDotData(show: false),
             ),
           ],
@@ -151,12 +152,14 @@ class DashboardHorizontalBars extends StatelessWidget {
   const DashboardHorizontalBars({
     super.key,
     required this.items,
-    this.color = AppTheme.primary,
+    this.color = AppTheme.chartBar,
+    this.trackColor = AppTheme.chartBarTrack,
     this.maxItems = 7,
   });
 
   final List<DashboardDepartmentItem> items;
   final Color color;
+  final Color trackColor;
   final int maxItems;
 
   @override
@@ -198,7 +201,7 @@ class DashboardHorizontalBars extends StatelessWidget {
                   child: Container(
                     height: 10,
                     decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+                      color: trackColor,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Align(
@@ -224,6 +227,7 @@ class DashboardHorizontalBars extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
+                      color: AppTheme.ink,
                     ),
                   ),
                 ),

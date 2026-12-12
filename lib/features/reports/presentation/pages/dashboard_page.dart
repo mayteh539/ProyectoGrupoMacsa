@@ -128,11 +128,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                               spacing: 16,
                               children: [
                                 ChartLegendDot(
-                                  color: AppTheme.primary,
+                                  color: AppTheme.chartBar,
                                   label: 'Creados',
                                 ),
                                 ChartLegendDot(
-                                  color: AppTheme.accentTeal,
+                                  color: AppTheme.chartBarSoft,
                                   label: 'Resueltos',
                                 ),
                               ],
@@ -778,7 +778,7 @@ class _TechnicianRow extends StatelessWidget {
         Container(
           height: 6,
           decoration: BoxDecoration(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+            color: AppTheme.chartBarTrack,
             borderRadius: BorderRadius.circular(999),
           ),
           child: Align(
@@ -787,7 +787,7 @@ class _TechnicianRow extends StatelessWidget {
               widthFactor: item.efectividad,
               child: Container(
                 decoration: BoxDecoration(
-                  color: AppTheme.primary,
+                  color: AppTheme.chartBar,
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),

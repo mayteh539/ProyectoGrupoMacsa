@@ -8,9 +8,11 @@ library;
 /// Momento del dia que determina el indicador celestial del reloj.
 ///
 /// - [sunrise]: 05:00-06:59 (amanecer).
-/// - [day]: 07:00-18:29 (dia y atardecer calido).
+/// - [morning]: 07:00-11:59 (manana).
+/// - [noon]: 12:00-15:59 (mediodia).
+/// - [sunset]: 16:00-18:29 (tardecita/atardecer).
 /// - [night]: 18:30-04:59 (noche).
-enum DayPhase { sunrise, day, night }
+enum DayPhase { sunrise, morning, noon, sunset, night }
 
 class HondurasTime {
   HondurasTime._();
@@ -48,16 +50,51 @@ class HondurasTime {
   static DateTime now({DateTime? reference}) =>
       (reference ?? DateTime.now()).toUtc().add(utcOffset);
 
-  /// 05:00-06:59 amanecer, 07:00-18:29 dia/atardecer y 18:30-04:59 noche.
+  /// 05:00-06:59 amanecer, 07:00-11:59 manana, 12:00-15:59 mediodia,
+  /// 16:00-18:29 atardecer y 18:30-04:59 noche.
   static DayPhase phaseFor(DateTime honduras) {
     final minutes = honduras.hour * 60 + honduras.minute;
     if (minutes >= 5 * 60 && minutes < 7 * 60) return DayPhase.sunrise;
-    if (minutes >= 7 * 60 && minutes < 18 * 60 + 30) return DayPhase.day;
+    if (minutes >= 7 * 60 && minutes < 12 * 60) return DayPhase.morning;
+    if (minutes >= 12 * 60 && minutes < 16 * 60) return DayPhase.noon;
+    if (minutes >= 16 * 60 && minutes < 18 * 60 + 30) {
+      return DayPhase.sunset;
+    }
     return DayPhase.night;
   }
 
-  /// Avance del dia de 0.0 (07:00) a 1.0 (18:30), usado para el degradado
-  /// progresivo del sol. Fuera de ese rango devuelve los extremos.
+  /// Progreso de 0 a 1 dentro de la fase actual. Permite que el sol recorra
+  /// el cielo y que la luna avance durante la noche sin saltos visuales.
+  static double phaseProgress(DateTime honduras) {
+    final minutes = honduras.hour * 60 + honduras.minute + honduras.second / 60;
+    return switch (phaseFor(honduras)) {
+      DayPhase.sunrise => _progressBetween(minutes, 5 * 60, 7 * 60),
+      DayPhase.morning => _progressBetween(minutes, 7 * 60, 12 * 60),
+      DayPhase.noon => _progressBetween(minutes, 12 * 60, 16 * 60),
+      DayPhase.sunset => _progressBetween(minutes, 16 * 60, 18 * 60 + 30),
+      DayPhase.night => _nightProgress(minutes),
+    };
+  }
+
+  static double _progressBetween(double value, double start, double end) {
+    final progress = (value - start) / (end - start);
+    return progress.clamp(0.0, 1.0);
+  }
+
+  /// La noche cruza la medianoche (18:30 a 05:00): se cuenta de corrido para
+  /// que la luna no salte al cambiar el dia.
+  static double _nightProgress(double minutes) {
+    const nightStart = 18 * 60 + 30;
+    const nightLength = 10.5 * 60;
+    final elapsed = minutes >= nightStart
+        ? minutes - nightStart
+        : minutes + (24 * 60 - nightStart);
+    return (elapsed / nightLength).clamp(0.0, 1.0);
+  }
+
+  /// Avance global del dia de 0.0 (07:00) a 1.0 (18:30). Se conserva como
+  /// referencia del recorrido diurno completo; el indicador usa
+  /// [phaseProgress] para animar cada franja por separado.
   static double dayProgress(DateTime honduras) {
     final minutes = honduras.hour * 60 + honduras.minute;
     const start = 7 * 60;

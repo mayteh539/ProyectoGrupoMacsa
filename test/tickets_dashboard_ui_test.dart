@@ -177,6 +177,12 @@ void main() {
     expect(AppTheme.resolvedBorder, const Color(0xFFDDD6FE));
   });
 
+  test('las graficas de barras usan azul petroleo unificado', () {
+    expect(AppTheme.chartBar, const Color(0xFF0F4C81));
+    expect(AppTheme.chartBarSoft, const Color(0xFF4A7FB3));
+    expect(AppTheme.chartBarTrack, const Color(0xFFE6EFF8));
+  });
+
   testWidgets('Tickets muestra filtros horizontales sin desbordar en 320 px', (
     tester,
   ) async {

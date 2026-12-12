@@ -103,10 +103,16 @@ class AppTheme {
   static const Color sidebarBackground = Color(0xFFEBF3FA);
   static const Color sidebarActive = Color(0xFFCBE1FA);
 
-  // Series para graficos: azul corporativo y tonos azulados sobrios.
+  // Color principal unificado para graficas de barras (Dashboard y Reportes).
+  // La pista suave se usa como fondo cuando una barra representa progreso.
+  static const Color chartBar = Color(0xFF0F4C81);
+  static const Color chartBarSoft = Color(0xFF4A7FB3);
+  static const Color chartBarTrack = Color(0xFFE6EFF8);
+
+  // Series para graficos: azul petroleo y tonos azulados sobrios.
   static const List<Color> chartPalette = [
-    Color(0xFF1E56C8),
-    Color(0xFF3B82F6),
+    Color(0xFF0F4C81),
+    Color(0xFF4A7FB3),
     Color(0xFF0E7490),
     Color(0xFF0284C7),
     Color(0xFF155E75),

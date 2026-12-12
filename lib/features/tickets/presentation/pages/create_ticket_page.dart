@@ -141,29 +141,102 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
       );
       return;
     }
+    if (source == PhotoSource.gallery) {
+      await _pickFromGallery();
+    } else {
+      await _pickFromCamera();
+    }
+  }
+
+  Future<void> _pickFromCamera() async {
     try {
-      final imagen =
-          source == PhotoSource.camera && WebCameraCapture.isSupported
-          ? await WebCameraCapture.takePhoto(context)
-          : await _photoPicker.pick(source);
-      if (imagen == null || !mounted) return;
-      final validationError = ImageUploadValidator.validate(imagen);
-      if (validationError != null) {
+      if (WebCameraCapture.isSupported) {
+        final result = await WebCameraCapture.takePhoto(context);
         if (!mounted) return;
-        showAppSnackBar(context, validationError, error: true);
+        if (result.file != null) {
+          _addPicked(result.file!);
+        } else if (result.galleryRequested) {
+          await _pickFromGallery();
+        } else if (result.failure != null) {
+          _offerGallery(result.failure!);
+        } else {
+          showAppSnackBar(context, 'No se tomó ninguna foto.');
+        }
         return;
       }
-      setState(() {
-        _imagenes.add(ImageUploadValidator.normalize(imagen));
-      });
+
+      if (!await _photoPicker.hasCamera()) {
+        if (!mounted) return;
+        _offerGallery(PhotoFailure.cameraUnavailable);
+        return;
+      }
+
+      final imagen = await _photoPicker.pick(PhotoSource.camera);
+      if (!mounted) return;
+      if (imagen == null) {
+        showAppSnackBar(context, 'No se tomó ninguna foto.');
+        return;
+      }
+      _addPicked(imagen);
+    } on PhotoPickerException catch (error) {
+      if (!mounted) return;
+      if (error.failure == PhotoFailure.busy) {
+        showAppSnackBar(context, error.message, error: true);
+      } else {
+        _offerGallery(error.failure);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _offerGallery(PhotoFailure.failed);
+    }
+  }
+
+  Future<void> _pickFromGallery() async {
+    try {
+      final imagen = await _photoPicker.pick(PhotoSource.gallery);
+      if (!mounted) return;
+      if (imagen == null) {
+        showAppSnackBar(context, 'No se seleccionó ninguna imagen.');
+        return;
+      }
+      _addPicked(imagen);
+    } on PhotoPickerException catch (error) {
+      if (!mounted) return;
+      showAppSnackBar(context, error.message, error: true);
     } catch (error) {
       if (!mounted) return;
       showAppSnackBar(
         context,
-        PhotoPickerService.errorMessage(error, source),
+        PhotoPickerService.errorMessage(error, PhotoSource.gallery),
         error: true,
       );
     }
+  }
+
+  void _addPicked(UploadFile imagen) {
+    if (!mounted) return;
+    final validationError = ImageUploadValidator.validate(imagen);
+    if (validationError != null) {
+      showAppSnackBar(context, validationError, error: true);
+      return;
+    }
+    setState(() {
+      _imagenes.add(ImageUploadValidator.normalize(imagen));
+    });
+  }
+
+  void _offerGallery(PhotoFailure failure) {
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      PhotoPickerException.messageFor(failure, PhotoSource.camera),
+      error: failure != PhotoFailure.cameraUnavailable,
+      duration: const Duration(seconds: 8),
+      action: SnackBarAction(
+        label: 'Usar galería',
+        onPressed: _pickFromGallery,
+      ),
+    );
   }
 
   Future<void> _pickImages() async {

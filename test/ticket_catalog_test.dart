@@ -84,5 +84,33 @@ void main() {
         'No se pudo cargar la imagen. Intenta nuevamente.',
       );
     });
+
+    test('los fallos de camara ofrecen la galeria como alternativa', () {
+      for (final failure in [
+        PhotoFailure.permissionDenied,
+        PhotoFailure.cameraUnavailable,
+        PhotoFailure.failed,
+      ]) {
+        expect(
+          PhotoPickerException.messageFor(failure, PhotoSource.camera),
+          contains('galeria'),
+        );
+      }
+    });
+
+    test('el resultado de captura distingue cancelacion y fallo', () {
+      expect(const PhotoCaptureResult.cancelled().isCancelled, isTrue);
+
+      const failed = PhotoCaptureResult.failed(PhotoFailure.cameraUnavailable);
+      expect(failed.file, isNull);
+      expect(failed.failure, PhotoFailure.cameraUnavailable);
+      expect(failed.isCancelled, isFalse);
+
+      const fallback = PhotoCaptureResult.galleryFallback(
+        PhotoFailure.permissionDenied,
+      );
+      expect(fallback.galleryRequested, isTrue);
+      expect(fallback.isCancelled, isFalse);
+    });
   });
 }

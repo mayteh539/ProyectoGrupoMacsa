@@ -7,6 +7,10 @@
     <!-- Evidencia fotografica: camara y lectura de galeria segun la version de Android. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- La camara es opcional: la app debe instalarse y usar la galeria en
+         equipos sin camara. Se consulta el hardware antes de abrirla. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />

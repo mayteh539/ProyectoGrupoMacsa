@@ -132,7 +132,7 @@ class TrendLineChart extends StatelessWidget {
               ],
               isCurved: true,
               curveSmoothness: 0.25,
-              color: AppTheme.accentTeal,
+              color: AppTheme.chartBarSoft,
               barWidth: 2,
               dashArray: const [6, 4],
               dotData: const FlDotData(show: false),
@@ -285,11 +285,18 @@ class CategoryBarChart extends StatelessWidget {
     required this.data,
     this.height = 260,
     this.maxBars = 7,
+    this.color = AppTheme.chartBar,
+    this.horizontal = false,
   });
 
   final List<CountByKey> data;
   final double height;
   final int maxBars;
+  final Color color;
+
+  /// Barras horizontales ordenadas de mayor a menor. La vista vertical se
+  /// conserva por defecto para no alterar las demas tarjetas del reporte.
+  final bool horizontal;
 
   @override
   Widget build(BuildContext context) {
@@ -297,6 +304,15 @@ class CategoryBarChart extends StatelessWidget {
       return SizedBox(
         height: height,
         child: const Center(child: Text('Sin datos para mostrar.')),
+      );
+    }
+
+    if (horizontal) {
+      return _HorizontalCategoryBarChart(
+        data: data,
+        height: height,
+        maxBars: maxBars,
+        color: color,
       );
     }
 
@@ -403,7 +419,7 @@ class CategoryBarChart extends StatelessWidget {
                       BarChartRodData(
                         toY: items[i].total.toDouble(),
                         width: compacto ? 18 : 22,
-                        color: AppTheme.accentBlue,
+                        color: color,
                         borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(6),
                         ),
@@ -419,6 +435,275 @@ class CategoryBarChart extends StatelessWidget {
   }
 }
 
+/// Barras horizontales para “Por categoría”: categorías a la izquierda,
+/// escala inferior y barras ordenadas de mayor a menor.
+class _HorizontalCategoryBarChart extends StatelessWidget {
+  const _HorizontalCategoryBarChart({
+    required this.data,
+    required this.height,
+    required this.maxBars,
+    required this.color,
+  });
+
+  final List<CountByKey> data;
+  final double height;
+  final int maxBars;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final ordenadas = [...data]
+      ..sort((a, b) {
+        final porTotal = b.total.compareTo(a.total);
+        return porTotal != 0 ? porTotal : a.clave.compareTo(b.clave);
+      });
+    final visibles = ordenadas.take(maxBars).toList(growable: false);
+    final maxValue = visibles.fold<int>(
+      0,
+      (prev, item) => item.total > prev ? item.total : prev,
+    );
+
+    // Escala con 5 marcas exactas (0, 25 %, 50 %, 75 % y 100 %).
+    final bruto = maxValue <= 4 ? 4 : maxValue + 1;
+    final intervalo = bruto <= 8 ? 1 : (bruto / 4).ceil();
+    final tope = (intervalo * 4).toDouble();
+    final marcas = <int>[for (var i = 0; i <= 4; i++) intervalo * i];
+
+    return SizedBox(
+      height: height,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final anchoEtiqueta = (constraints.maxWidth * 0.34)
+              .clamp(92.0, 168.0)
+              .toDouble();
+          const anchoValor = 36.0;
+          final altoBarra = visibles.length <= 4
+              ? 20.0
+              : (visibles.length <= 6 ? 17.0 : 14.0);
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: anchoEtiqueta,
+                      child: Column(
+                        children: [
+                          for (final item in visibles)
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(right: 10),
+                                  child: Tooltip(
+                                    message: item.clave,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerRight,
+                                      child: SizedBox(
+                                        width: anchoEtiqueta - 10,
+                                        child: Text(
+                                          item.clave,
+                                          textAlign: TextAlign.right,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            height: 1.15,
+                                            fontWeight: FontWeight.w600,
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            right: anchoValor,
+                            child: CustomPaint(
+                              painter: _DottedVerticalGridPainter(
+                                divisions: 4,
+                                color: colorScheme.outlineVariant.withValues(
+                                  alpha: 0.50,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Column(
+                            children: [
+                              for (final item in visibles)
+                                Expanded(
+                                  child: _HorizontalBarRow(
+                                    total: item.total,
+                                    maxTotal: tope,
+                                    color: color,
+                                    gutter: anchoValor,
+                                    barHeight: altoBarra,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 20,
+                child: Row(
+                  children: [
+                    SizedBox(width: anchoEtiqueta),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(
+                          right: anchoValor,
+                          left: 1,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            for (final marca in marcas)
+                              Text(
+                                '$marca',
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Fila de una barra horizontal con su valor a la derecha, sin encimarse.
+class _HorizontalBarRow extends StatelessWidget {
+  const _HorizontalBarRow({
+    required this.total,
+    required this.maxTotal,
+    required this.color,
+    required this.gutter,
+    required this.barHeight,
+  });
+
+  final int total;
+  final double maxTotal;
+  final Color color;
+  final double gutter;
+  final double barHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final fraccion = (total / maxTotal).clamp(0.0, 1.0);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final util = (constraints.maxWidth - gutter).clamp(
+          0.0,
+          constraints.maxWidth,
+        );
+        final anchoBarra = util * fraccion;
+
+        return Row(
+          children: [
+            SizedBox(
+              width: anchoBarra,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  height: barHeight,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: const BorderRadius.horizontal(
+                      left: Radius.circular(2),
+                      right: Radius.circular(6),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                '$total',
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.fade,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Guias verticales punteadas que acompanan la escala de la grafica.
+class _DottedVerticalGridPainter extends CustomPainter {
+  const _DottedVerticalGridPainter({
+    required this.divisions,
+    required this.color,
+  });
+
+  final int divisions;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (divisions <= 0 || size.width <= 0 || size.height <= 0) return;
+
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    const dash = 3.0;
+    const gap = 4.0;
+
+    for (var i = 0; i <= divisions; i++) {
+      final x = size.width * i / divisions;
+      var y = 0.0;
+      while (y < size.height) {
+        final bottom = y + dash < size.height ? y + dash : size.height;
+        canvas.drawLine(Offset(x, y), Offset(x, bottom), paint);
+        y += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DottedVerticalGridPainter oldDelegate) =>
+      oldDelegate.divisions != divisions || oldDelegate.color != color;
+}
+
 class SatisfactionBarChart extends StatelessWidget {
   const SatisfactionBarChart({
     super.key,
@@ -428,14 +713,6 @@ class SatisfactionBarChart extends StatelessWidget {
 
   final List<CountByKey> data;
   final double height;
-
-  static const _colors = [
-    Color(0xFF94A3B8),
-    Color(0xFF7C8FA3),
-    Color(0xFF4F7C94),
-    Color(0xFF1F6A8C),
-    AppTheme.primary,
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -521,9 +798,7 @@ class SatisfactionBarChart extends StatelessWidget {
                   BarChartRodData(
                     toY: data[i].total.toDouble(),
                     width: 26,
-                    color:
-                        _colors[((int.tryParse(data[i].clave) ?? (i + 1)) - 1)
-                            .clamp(0, 4)],
+                    color: AppTheme.chartBar,
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(6),
                     ),

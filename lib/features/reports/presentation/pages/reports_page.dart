@@ -392,8 +392,10 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                         title: 'Por categoría',
                         icon: Icons.category_outlined,
                         value: snapshot,
-                        builder: (data) =>
-                            CategoryBarChart(data: data.porCategoria),
+                        builder: (data) => CategoryBarChart(
+                          data: data.porCategoria,
+                          horizontal: true,
+                        ),
                       ),
                       _snapshotCard(
                         title: 'Por prioridad',
