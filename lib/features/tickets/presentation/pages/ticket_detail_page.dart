@@ -550,6 +550,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
   /// un dispositivo de video); en Android/iOS se consulta el hardware y luego
   /// se abre la camara nativa. Cualquier fallo ofrece la galeria como salida.
   Future<void> _attachFromCamera(Ticket ticket) async {
+    if (!mounted) return;
     try {
       if (WebCameraCapture.isSupported) {
         final result = await WebCameraCapture.takePhoto(context);
@@ -593,6 +594,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
   }
 
   Future<void> _attachFromGallery(Ticket ticket) async {
+    if (!mounted) return;
     try {
       final imagen = await _photoPicker.pick(PhotoSource.gallery);
       if (!mounted) return;

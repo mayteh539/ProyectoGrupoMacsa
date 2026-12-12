@@ -234,118 +234,116 @@ class _WebCameraDialogState extends State<_WebCameraDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.photo_camera_outlined,
-                    color: AppTheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Tomar foto',
-                      style: tema.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF0F172A),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Cerrar',
-                    onPressed: _cancelar,
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: AspectRatio(
-                  aspectRatio: 4 / 3,
-                  child: ColoredBox(
-                    color: const Color(0xFF0F172A),
-                    child: tieneError
-                        ? _PanelError(mensaje: _error!)
-                        : _lista
-                        ? HtmlElementView(viewType: _viewType)
-                        : const Center(
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                tieneError
-                    ? 'La galeria sigue disponible como alternativa.'
-                    : 'Enfoca el equipo o el error y captura la foto.',
-                textAlign: TextAlign.center,
-                style: tema.textTheme.bodySmall?.copyWith(
-                  color: AppTheme.inkMuted,
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (tieneError) ...[
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: _cancelar,
-                    child: const Text('Cerrar'),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _usarGaleria,
-                    icon: const Icon(Icons.photo_library_outlined, size: 18),
-                    label: const Text('Usar galería'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
-                ),
-              ] else
                 Row(
                   children: [
+                    const Icon(
+                      Icons.photo_camera_outlined,
+                      color: AppTheme.primary,
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
-                      child: OutlinedButton(
-                        onPressed: _cancelar,
-                        child: const Text('Cancelar'),
+                      child: Text(
+                        'Tomar foto',
+                        style: tema.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF0F172A),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: !_lista || _capturando ? null : _capturar,
-                        icon: _capturando
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.camera_alt_rounded,
-                                size: 18,
-                              ),
-                        label: Text(
-                          _capturando ? 'Capturando...' : 'Capturar',
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.primary,
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
+                    IconButton(
+                      tooltip: 'Cerrar',
+                      onPressed: _cancelar,
+                      icon: const Icon(Icons.close_rounded),
                     ),
                   ],
                 ),
-            ],
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: AspectRatio(
+                    aspectRatio: 4 / 3,
+                    child: ColoredBox(
+                      color: const Color(0xFF0F172A),
+                      child: tieneError
+                          ? _PanelError(mensaje: _error!)
+                          : _lista
+                          ? HtmlElementView(viewType: _viewType)
+                          : const Center(
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  tieneError
+                      ? 'La galeria sigue disponible como alternativa.'
+                      : 'Enfoca el equipo o el error y captura la foto.',
+                  textAlign: TextAlign.center,
+                  style: tema.textTheme.bodySmall?.copyWith(
+                    color: AppTheme.inkMuted,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (tieneError) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: _cancelar,
+                      child: const Text('Cerrar'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _usarGaleria,
+                      icon: const Icon(Icons.photo_library_outlined, size: 18),
+                      label: const Text('Usar galería'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                ] else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _cancelar,
+                          child: const Text('Cancelar'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: !_lista || _capturando ? null : _capturar,
+                          icon: _capturando
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.camera_alt_rounded, size: 18),
+                          label: Text(
+                            _capturando ? 'Capturando...' : 'Capturar',
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.primary,
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
           ),
         ),
       ),

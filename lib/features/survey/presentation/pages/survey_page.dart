@@ -47,6 +47,7 @@ class _SurveyPageState extends ConsumerState<SurveyPage> {
   }
 
   Future<void> _pickFoto(PhotoSource source) async {
+    if (!mounted) return;
     try {
       if (source == PhotoSource.camera && WebCameraCapture.isSupported) {
         final result = await WebCameraCapture.takePhoto(context);

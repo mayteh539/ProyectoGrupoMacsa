@@ -149,6 +149,7 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
   }
 
   Future<void> _pickFromCamera() async {
+    if (!mounted) return;
     try {
       if (WebCameraCapture.isSupported) {
         final result = await WebCameraCapture.takePhoto(context);
@@ -192,6 +193,7 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
   }
 
   Future<void> _pickFromGallery() async {
+    if (!mounted) return;
     try {
       final imagen = await _photoPicker.pick(PhotoSource.gallery);
       if (!mounted) return;
