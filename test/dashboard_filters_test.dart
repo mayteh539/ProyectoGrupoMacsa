@@ -8,6 +8,7 @@ Ticket _ticket({
   required String fecha,
   required int idDepartamento,
   required String estado,
+  String? fechaResolucion,
 }) {
   return Ticket(
     idTicket: id,
@@ -18,6 +19,7 @@ Ticket _ticket({
     estado: estado,
     fechaCreacion: fecha,
     fechaActualizacion: fecha,
+    fechaResolucion: fechaResolucion,
     idSolicitante: 4,
     solicitante: 'Solicitante',
     usuarioSolicitante: 'solicitante1',
@@ -47,6 +49,7 @@ void main() {
       fecha: '2026-11-20T09:00:00',
       idDepartamento: 1,
       estado: 'RESUELTO',
+      fechaResolucion: '2026-11-20T09:00:00',
     ),
     _ticket(
       id: 3,
@@ -88,7 +91,21 @@ void main() {
       period: DashboardPeriod.sieteDias,
     );
     expect(snapshot.kpis.total, 0);
-    expect(snapshot.tendencia, hasLength(7));
+    expect(snapshot.tendencia, hasLength(12));
+    expect(snapshot.tendencia.map((point) => point.label).toList(), [
+      'Ene',
+      'Feb',
+      'Mar',
+      'Abr',
+      'May',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dic',
+    ]);
   });
 
   test('Dashboard en vivo no restringe por rango historico', () {
@@ -103,5 +120,35 @@ void main() {
     expect(snapshot.hasta, isNull);
     expect(snapshot.kpis.total, 3);
     expect(snapshot.tendencia, hasLength(12));
+  });
+
+  test('Dashboard agrupa creados y resueltos por mes', () {
+    final snapshot = DashboardSnapshot.fromTickets(
+      tickets,
+      desde: DashboardPeriod.esteAnio.startOf(ahora),
+      hasta: ahora,
+      period: DashboardPeriod.esteAnio,
+    );
+
+    expect(snapshot.tendencia, hasLength(12));
+    expect(snapshot.tendencia.map((point) => point.label).toList(), [
+      'Ene',
+      'Feb',
+      'Mar',
+      'Abr',
+      'May',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dic',
+    ]);
+    expect(snapshot.tendencia[9].creados, 1); // Oct
+    expect(snapshot.tendencia[10].creados, 2); // Nov
+    expect(snapshot.tendencia[10].resueltos, 1); // Nov
+    expect(snapshot.tendencia.every((point) => point.creados >= 0), isTrue);
+    expect(snapshot.tendencia.every((point) => point.resueltos >= 0), isTrue);
   });
 }

@@ -1237,29 +1237,28 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                   runSpacing: 10,
                   children: data.adjuntos
                       .map(
-                        (adjunto) => InkWell(
-                          onTap: () => _viewImage(adjunto),
+                        (adjunto) => ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: SizedBox(
-                              width: 108,
-                              height: 108,
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  AppNetworkImage(
-                                    url: adjunto.url,
-                                    fit: BoxFit.cover,
-                                    memCacheWidth: 324,
-                                    compactError: true,
-                                    backgroundColor:
-                                        colorScheme.surfaceContainerHighest,
-                                  ),
-                                  Positioned(
-                                    left: 0,
-                                    right: 0,
-                                    bottom: 0,
+                          child: SizedBox(
+                            width: 108,
+                            height: 108,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                AppNetworkImage(
+                                  url: adjunto.url,
+                                  fit: BoxFit.cover,
+                                  memCacheWidth: 324,
+                                  compactError: true,
+                                  backgroundColor:
+                                      colorScheme.surfaceContainerHighest,
+                                  onTap: () => _viewImage(adjunto),
+                                ),
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: IgnorePointer(
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 6,
@@ -1277,8 +1276,8 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                                       ),
                                     ),
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),

@@ -186,6 +186,8 @@ class NotificationsBell extends ConsumerWidget {
                                   const SizedBox(height: 4),
                                   Text(
                                     '${item.tipoLabel} · ${formatFecha(item.fechaCreacion)}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                     style: textTheme.labelSmall?.copyWith(
                                       color: colorScheme.onSurfaceVariant,
                                     ),

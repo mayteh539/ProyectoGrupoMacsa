@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/utils/honduras_time.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -46,7 +49,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
   String _twoDigits(int value) => value.toString().padLeft(2, '0');
 
   String _stamp() {
-    final now = DateTime.now();
+    final now = HondurasTime.now();
     return '${now.year}${_twoDigits(now.month)}${_twoDigits(now.day)}'
         '_${_twoDigits(now.hour)}${_twoDigits(now.minute)}'
         '${_twoDigits(now.second)}';

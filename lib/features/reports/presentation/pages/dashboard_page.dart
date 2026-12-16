@@ -132,7 +132,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                                   label: 'Creados',
                                 ),
                                 ChartLegendDot(
-                                  color: AppTheme.chartBarSoft,
+                                  color: DashboardTrendChart.colorResueltos,
                                   label: 'Resueltos',
                                 ),
                               ],

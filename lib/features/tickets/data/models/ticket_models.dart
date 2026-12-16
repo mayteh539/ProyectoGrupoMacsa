@@ -173,16 +173,23 @@ class TicketAttachmentModel extends TicketAttachment {
   });
 
   factory TicketAttachmentModel.fromJson(Map<String, dynamic> json) {
+    final ruta = (json['ruta_almacenamiento'] as String? ?? '').trim();
+    final urlApi = (json['url'] as String? ?? '').trim();
+    // Prioriza la ruta relativa del servidor (/uploads/...). Es estable ante
+    // cambios de IP/host y ApiClient la resuelve contra la API configurada.
+    // Si no viene, usa la URL que devolvio la API (tambien normalizada al
+    // renderizar) para no perder evidencias antiguas.
+    final url = ruta.isNotEmpty ? ruta : urlApi;
     return TicketAttachmentModel(
       idAdjunto: _toInt(json['id_adjunto']),
       idTicket: _toInt(json['id_ticket']),
       nombreArchivoOriginal: json['nombre_archivo_original'] as String? ?? '',
       nombreArchivoServidor: json['nombre_archivo_servidor'] as String? ?? '',
-      rutaAlmacenamiento: json['ruta_almacenamiento'] as String? ?? '',
+      rutaAlmacenamiento: ruta,
       mimeType: json['mime_type'] as String?,
       tamanioBytes: _toNullableInt(json['tamanio_bytes']),
       fechaSubida: json['fecha_subida'] as String? ?? '',
-      url: json['url'] as String? ?? '',
+      url: url,
     );
   }
 }

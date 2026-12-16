@@ -50,6 +50,22 @@ class HondurasTime {
   static DateTime now({DateTime? reference}) =>
       (reference ?? DateTime.now()).toUtc().add(utcOffset);
 
+  /// Hora de pared de Honduras para un instante arbitrario, como DateTime
+  /// naive para que sus campos puedan formatearse sin depender del equipo.
+  static DateTime fromInstant(DateTime instant) {
+    final honduras = instant.toUtc().add(utcOffset);
+    return DateTime(
+      honduras.year,
+      honduras.month,
+      honduras.day,
+      honduras.hour,
+      honduras.minute,
+      honduras.second,
+      honduras.millisecond,
+      honduras.microsecond,
+    );
+  }
+
   /// 05:00-06:59 amanecer, 07:00-11:59 manana, 12:00-15:59 mediodia,
   /// 16:00-18:29 atardecer y 18:30-04:59 noche.
   static DayPhase phaseFor(DateTime honduras) {

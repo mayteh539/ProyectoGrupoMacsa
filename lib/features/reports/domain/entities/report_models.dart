@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import '../../../../core/utils/honduras_time.dart';
+
 import '../../../tickets/domain/entities/ticket.dart';
 
 class DashboardSummary {
@@ -284,7 +286,7 @@ class ReportSnapshot {
                   .reduce((a, b) => a + b) /
               resueltosConTiempo.length;
 
-    final now = DateTime.now();
+    final now = HondurasTime.now();
     final hoy = DateTime(now.year, now.month, now.day);
     final inicioSemana = hoy.subtract(Duration(days: hoy.weekday - 1));
     final inicioMes = DateTime(now.year, now.month);
@@ -355,8 +357,9 @@ class ReportSnapshot {
 
   static int _creadosDesde(List<Ticket> tickets, DateTime desde) {
     return tickets.where((ticket) {
-      final fecha = DateTime.tryParse(ticket.fechaCreacion)?.toLocal();
-      return fecha != null && !fecha.isBefore(desde);
+      final fecha = DateTime.tryParse(ticket.fechaCreacion);
+      if (fecha == null) return false;
+      return !HondurasTime.fromInstant(fecha).isBefore(desde);
     }).length;
   }
 

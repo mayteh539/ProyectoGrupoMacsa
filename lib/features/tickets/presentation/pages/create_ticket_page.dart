@@ -15,7 +15,6 @@ import '../../../assets/presentation/providers/assets_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../notifications/presentation/widgets/notifications_bell.dart';
 import '../providers/tickets_provider.dart';
-import '../widgets/system_activity_banner.dart';
 
 class CreateTicketPage extends ConsumerStatefulWidget {
   const CreateTicketPage({super.key});
@@ -325,8 +324,6 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
     final prioridades =
         ref.watch(ticketCatalogProvider).value?.activePrioridades ??
         const <CatalogOption>[];
-    final departamentos =
-        ref.watch(departamentosProvider).value ?? const <Departamento>[];
     final user = ref.watch(authProvider).user;
     final textTheme = Theme.of(context).textTheme;
 
@@ -367,17 +364,6 @@ class _CreateTicketPageState extends ConsumerState<CreateTicketPage> {
                                   .colorScheme
                                   .onSurfaceVariant,
                             ),
-                          ),
-                          const SizedBox(height: 12),
-                          SystemActivityBanner(
-                            administracion:
-                                user != null &&
-                                departamentos.any(
-                                  (departamento) =>
-                                      departamento.idDepartamento ==
-                                          user.idDepartamento &&
-                                      departamento.esAdministracion,
-                                ),
                           ),
                           const SizedBox(height: 20),
                           assets.when(

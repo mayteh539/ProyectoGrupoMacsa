@@ -838,5 +838,5 @@ class ChartLegendDot extends StatelessWidget {
 String formatTrendLabel(String dia) {
   final date = DateTime.tryParse(dia);
   if (date == null) return dia;
-  return formatFechaCorta(date.toIso8601String());
+  return formatFechaCorta(dia);
 }

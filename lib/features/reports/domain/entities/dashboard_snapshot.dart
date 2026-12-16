@@ -1,3 +1,4 @@
+import '../../../../core/utils/honduras_time.dart';
 import '../../../tickets/domain/entities/ticket.dart';
 
 /// Periodos rapidos del centro de mando. A diferencia de Reportes, no se usan
@@ -288,9 +289,11 @@ class DashboardSnapshot {
   static int _prioridadPeso(String prioridad) =>
       prioridad == 'CRITICA' ? 2 : (prioridad == 'ALTA' ? 1 : 0);
 
-  static DateTime _fecha(String value) =>
-      DateTime.tryParse(value)?.toLocal() ??
-      DateTime.fromMillisecondsSinceEpoch(0);
+  static DateTime _fecha(String value) {
+    final parsed = DateTime.tryParse(value);
+    if (parsed == null) return DateTime.fromMillisecondsSinceEpoch(0);
+    return HondurasTime.fromInstant(parsed);
+  }
 
   static const _meses = [
     'Ene',
@@ -315,8 +318,10 @@ class DashboardSnapshot {
   ) {
     final keys = <DateTime>[];
     final labels = <String>[];
+    final historico = period.esEnVivo || desde == null || hasta == null;
+    final anioReferencia = hasta?.year ?? DateTime.now().year;
 
-    if (period.esEnVivo || desde == null || hasta == null) {
+    if (historico) {
       // Vista general: ultimos 12 meses, sin cortar las metricas por fecha.
       final referencia = hasta ?? DateTime.now();
       for (var i = 11; i >= 0; i--) {
@@ -324,23 +329,12 @@ class DashboardSnapshot {
         keys.add(mes);
         labels.add(_meses[mes.month - 1]);
       }
-    } else if (period == DashboardPeriod.hoy) {
-      for (var hora = 0; hora < 24; hora++) {
-        keys.add(DateTime(hasta.year, hasta.month, hasta.day, hora));
-        labels.add('${hora.toString().padLeft(2, '0')}:00');
-      }
-    } else if (period == DashboardPeriod.esteAnio) {
-      for (var mes = 1; mes <= 12; mes++) {
-        keys.add(DateTime(hasta.year, mes));
-        labels.add(_meses[mes - 1]);
-      }
     } else {
-      var dia = DateTime(desde.year, desde.month, desde.day);
-      final fin = DateTime(hasta.year, hasta.month, hasta.day);
-      while (!dia.isAfter(fin)) {
-        keys.add(dia);
-        labels.add('${dia.day}/${dia.month}');
-        dia = dia.add(const Duration(days: 1));
+      // Los rangos rapidos (Hoy, 7 dias, este mes o este ano) se resumen en
+      // los 12 meses del ano de referencia: nunca se muestran dias sueltos.
+      for (var mes = 1; mes <= 12; mes++) {
+        keys.add(DateTime(anioReferencia, mes));
+        labels.add(_meses[mes - 1]);
       }
     }
 
@@ -348,16 +342,9 @@ class DashboardSnapshot {
     final resueltos = <int, int>{for (var i = 0; i < keys.length; i++) i: 0};
 
     int? bucketOf(DateTime fecha) {
-      DateTime key;
-      if (period.esEnVivo || desde == null || hasta == null) {
-        key = DateTime(fecha.year, fecha.month);
-      } else if (period == DashboardPeriod.hoy) {
-        key = DateTime(fecha.year, fecha.month, fecha.day, fecha.hour);
-      } else if (period == DashboardPeriod.esteAnio) {
-        key = DateTime(fecha.year, fecha.month);
-      } else {
-        key = DateTime(fecha.year, fecha.month, fecha.day);
-      }
+      final key = historico
+          ? DateTime(fecha.year, fecha.month)
+          : DateTime(anioReferencia, fecha.month);
       for (var i = 0; i < keys.length; i++) {
         if (keys[i] == key) return i;
       }

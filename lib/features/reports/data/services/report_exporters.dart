@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../../../core/models/ticket_catalog.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../domain/entities/report_models.dart';
 
 List<String> _estadosExportados(
@@ -122,8 +123,8 @@ ReportFile buildExcelReport(
   summary.appendRow(_excelRow(['Emitido por', responsable]));
   summary.appendRow(
     _excelRow([
-      'Fecha de emisión',
-      DateFormat('dd/MM/yyyy HH:mm').format(emision),
+      'Fecha de emisi?n',
+      formatFecha(emision.toUtc().toIso8601String()),
     ]),
   );
   summary.appendRow(
@@ -190,7 +191,7 @@ Future<ReportFile> buildPdfReport(
   final responsable = (generatedBy ?? '').trim().isEmpty
       ? 'Usuario del sistema'
       : generatedBy!.trim();
-  final generatedAtLabel = DateFormat('dd/MM/yyyy HH:mm').format(emision);
+  final generatedAtLabel = formatFecha(emision.toUtc().toIso8601String());
 
   // El logo corporativo es opcional: si el asset no esta disponible (por
   // ejemplo en pruebas) el informe se genera igual con el nombre textual.
@@ -480,8 +481,5 @@ String _estadoLabel(String estado) => _prettyLabel(estado);
 String _prioridadLabel(String prioridad) => _prettyLabel(prioridad);
 
 String _formatFechaCorta(String? iso) {
-  if (iso == null || iso.isEmpty) return '—';
-  final date = DateTime.tryParse(iso)?.toLocal();
-  if (date == null) return '—';
-  return DateFormat('dd/MM/yyyy').format(date);
+  return formatFechaCorta(iso);
 }

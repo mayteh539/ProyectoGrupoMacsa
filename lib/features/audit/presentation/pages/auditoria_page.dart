@@ -990,7 +990,7 @@ class _ItemLinea extends StatelessWidget {
     final detalle = _detalleBreve(evento);
     final hora = formatHora(evento.fechaEvento);
     final estrecho = MediaQuery.sizeOf(context).width < 420;
-    final anchoHora = estrecho ? 48.0 : 56.0;
+    final anchoHora = estrecho ? 58.0 : 72.0;
 
     return Stack(
       children: [

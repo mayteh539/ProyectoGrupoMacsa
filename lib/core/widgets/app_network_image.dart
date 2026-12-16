@@ -21,6 +21,7 @@ class AppNetworkImage extends StatefulWidget {
     this.backgroundColor,
     this.foregroundColor,
     this.compactError = false,
+    this.onTap,
   });
 
   /// Ruta o URL devuelta por la API. Puede ser absoluta o relativa.
@@ -38,6 +39,9 @@ class AppNetworkImage extends StatefulWidget {
   /// Version reducida del estado de error para miniaturas (108x108).
   final bool compactError;
 
+  /// Accion al tocar la imagen cargada (por ejemplo, abrir visor).
+  final VoidCallback? onTap;
+
   @override
   State<AppNetworkImage> createState() => _AppNetworkImageState();
 }
@@ -46,16 +50,40 @@ class _AppNetworkImageState extends State<AppNetworkImage> {
   int _intento = 0;
   bool _reintentoProgramado = false;
   bool _mostrandoError = false;
+  String? _detalleError;
+
+  @override
+  void didUpdateWidget(covariant AppNetworkImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _intento = 0;
+      _reintentoProgramado = false;
+      _mostrandoError = false;
+      _detalleError = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final ruta = widget.url.trim();
     if (ruta.isEmpty) {
-      return _buildError(context, puedeReintentar: false);
+      return _buildError(
+        context,
+        puedeReintentar: false,
+        mensaje: 'El archivo de origen no está disponible.',
+      );
     }
 
     final url = ApiClient.resolveMediaUrl(ruta);
-    return CachedNetworkImage(
+    if (url.isEmpty) {
+      return _buildError(
+        context,
+        puedeReintentar: false,
+        mensaje: 'El archivo de origen no está disponible.',
+      );
+    }
+
+    final image = CachedNetworkImage(
       key: ValueKey('$url#$_intento'),
       imageUrl: url,
       fit: widget.fit,
@@ -66,14 +94,44 @@ class _AppNetworkImageState extends State<AppNetworkImage> {
       fadeOutDuration: const Duration(milliseconds: 120),
       placeholder: (_, _) {
         _mostrandoError = false;
+        _detalleError = null;
         return _buildLoading(context);
       },
-      errorWidget: (context, _, _) {
+      errorWidget: (context, _, error) {
         _mostrandoError = true;
+        _detalleError = _mensajeParaError(error);
         _programarReintento();
-        return _buildError(context, puedeReintentar: true);
+        return _buildError(
+          context,
+          puedeReintentar: true,
+          mensaje: _detalleError,
+        );
       },
+      imageBuilder: widget.onTap == null
+          ? null
+          : (context, provider) => Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: widget.onTap,
+                child: Ink.image(
+                  image: provider,
+                  fit: widget.fit,
+                  width: widget.width,
+                  height: widget.height,
+                ),
+              ),
+            ),
     );
+
+    return image;
+  }
+
+  String _mensajeParaError(Object error) {
+    final raw = error.toString().toLowerCase();
+    if (raw.contains('404') || raw.contains('not found')) {
+      return 'El archivo de origen no está disponible.';
+    }
+    return 'No se pudo cargar la imagen.';
   }
 
   void _programarReintento() {
@@ -90,10 +148,17 @@ class _AppNetworkImageState extends State<AppNetworkImage> {
   Future<void> _reintentar() async {
     final ruta = widget.url.trim();
     if (ruta.isNotEmpty) {
-      await CachedNetworkImage.evictFromCache(ApiClient.resolveMediaUrl(ruta));
+      final resolved = ApiClient.resolveMediaUrl(ruta);
+      if (resolved.isNotEmpty) {
+        await CachedNetworkImage.evictFromCache(resolved);
+      }
     }
     if (!mounted) return;
-    setState(() => _intento++);
+    setState(() {
+      _mostrandoError = false;
+      _detalleError = null;
+      _intento++;
+    });
   }
 
   Widget _buildLoading(BuildContext context) {
@@ -111,12 +176,16 @@ class _AppNetworkImageState extends State<AppNetworkImage> {
     );
   }
 
-  Widget _buildError(BuildContext context, {required bool puedeReintentar}) {
+  Widget _buildError(
+    BuildContext context, {
+    required bool puedeReintentar,
+    String? mensaje,
+  }) {
     final theme = Theme.of(context);
     final color = widget.foregroundColor ?? theme.colorScheme.onSurfaceVariant;
-    final cantidadIconos = widget.compactError ? 1 : 2;
+    final texto = mensaje ?? 'No se pudo cargar la imagen.';
 
-    return Container(
+    final content = Container(
       width: widget.width,
       height: widget.height,
       color:
@@ -129,29 +198,22 @@ class _AppNetworkImageState extends State<AppNetworkImage> {
           Icon(
             Icons.broken_image_outlined,
             color: color,
-            size: cantidadIconos == 1 ? 24 : 32,
+            size: widget.compactError ? 24 : 32,
           ),
           if (!widget.compactError) ...[
             const SizedBox(height: 6),
             Text(
-              'No se pudo cargar la imagen',
+              texto,
               textAlign: TextAlign.center,
-              maxLines: 2,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(color: color),
             ),
           ],
           if (puedeReintentar) ...[
-            const SizedBox(height: 4),
+            SizedBox(height: widget.compactError ? 2 : 6),
             if (widget.compactError)
-              IconButton(
-                tooltip: 'Reintentar',
-                onPressed: _reintentar,
-                icon: Icon(Icons.refresh_rounded, color: color, size: 20),
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                padding: EdgeInsets.zero,
-              )
+              Icon(Icons.refresh_rounded, color: color, size: 18)
             else
               TextButton.icon(
                 onPressed: _reintentar,
@@ -159,9 +221,31 @@ class _AppNetworkImageState extends State<AppNetworkImage> {
                 icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: const Text('Reintentar'),
               ),
+          ] else if (widget.compactError) ...[
+            const SizedBox(height: 2),
+            Text(
+              'No disponible',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(color: color),
+            ),
           ],
         ],
       ),
     );
+
+    // En miniatura, el toque en cualquier parte reintenta (o informa). El
+    // boton de recarga ya no queda atrapado bajo el InkWell padre.
+    if (widget.compactError && puedeReintentar) {
+      return Tooltip(
+        message: 'Reintentar carga',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(onTap: _reintentar, child: content),
+        ),
+      );
+    }
+    return content;
   }
 }

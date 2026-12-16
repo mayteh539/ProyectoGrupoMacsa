@@ -266,7 +266,7 @@ class _TableHeader extends StatelessWidget {
           SizedBox(width: 12),
           Expanded(flex: 2, child: Text('TÉCNICO', style: estilo)),
           SizedBox(width: 12),
-          SizedBox(width: 96, child: Text('FECHA', style: estilo)),
+          SizedBox(width: 138, child: Text('FECHA', style: estilo)),
           SizedBox(width: 12),
           SizedBox(width: 126, child: Text('PRIORIDAD', style: estilo)),
           SizedBox(width: 8),
@@ -396,7 +396,7 @@ class _FilaAncha extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         SizedBox(
-          width: 96,
+          width: 138,
           child: _Dato(
             value: formatFecha(ticket.fechaCreacion),
             icon: Icons.event_outlined,

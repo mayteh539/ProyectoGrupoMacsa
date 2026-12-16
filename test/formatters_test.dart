@@ -6,6 +6,22 @@ import 'package:macsa_tickets_app/features/tickets/domain/entities/ticket.dart';
 
 void main() {
   group('formatters', () {
+    test('formatFecha usa hora de Honduras con a. m. / p. m.', () {
+      expect(formatFecha('2026-01-01T18:30:00Z'), '01/01/2026 12:30 p. m.');
+      expect(formatFecha('2026-01-01T00:30:00Z'), '31/12/2025 06:30 p. m.');
+      expect(formatFecha('2026-01-01T09:05:00'), '01/01/2026 09:05 a. m.');
+      expect(formatFecha('2026-01-01'), '01/01/2026');
+    });
+
+    test('formatHora y formatFechaSegundos conservan el meridiem', () {
+      expect(formatHora('2026-01-01T13:07:00Z'), '07:07 a. m.');
+      expect(
+        formatFechaSegundos('2026-01-01T13:07:09Z'),
+        '01/01/2026 07:07:09 a. m.',
+      );
+      expect(formatHora('2026-01-01T13:07:09'), '01:07 p. m.');
+    });
+
     test('formatDuracion convierte minutos a texto legible', () {
       expect(formatDuracion(null), 'Sin datos');
       expect(formatDuracion(45), '45 min');
