@@ -85,6 +85,7 @@ class DashboardKpis {
     required this.pendientes,
     required this.sinAsignar,
     required this.promedioResolucionMinutos,
+    required this.promedioPrimeraRespuestaMinutos,
     required this.tasaResolucion,
     required this.criticosActivos,
     required this.resueltos,
@@ -94,6 +95,7 @@ class DashboardKpis {
   final int pendientes;
   final int sinAsignar;
   final double? promedioResolucionMinutos;
+  final double? promedioPrimeraRespuestaMinutos;
   final double tasaResolucion;
   final int criticosActivos;
   final int resueltos;
@@ -209,6 +211,7 @@ class DashboardSnapshot {
         ? tickets
         : tickets.where((ticket) {
             final fecha = _fecha(ticket.fechaCreacion);
+            if (fecha == null) return false;
             return !fecha.isBefore(desde) && !fecha.isAfter(hasta);
           }).toList();
     final scoped = (idDepartamento == null && departamentoNombre == null)
@@ -222,21 +225,25 @@ class DashboardSnapshot {
 
     final activos = scoped.where(_esActivo).toList();
     final resueltos = scoped.where(_esResuelto).toList();
-    final conTiempo = resueltos
-        .where((ticket) => ticket.minutosResolucion != null)
+    final minutosResolucion = scoped
+        .map(_minutosResolucion)
+        .whereType<double>()
         .toList();
-    final promedio = conTiempo.isEmpty
-        ? null
-        : conTiempo
-                  .map((ticket) => ticket.minutosResolucion!)
-                  .reduce((a, b) => a + b) /
-              conTiempo.length;
+    final minutosPrimeraRespuesta = scoped
+        .map(_minutosPrimeraRespuesta)
+        .whereType<double>()
+        .toList();
     final criticos = activos.where(_esCritico).toList();
     criticos.sort((a, b) {
-      final prioridad = _prioridadPeso(b.prioridad)
-          .compareTo(_prioridadPeso(a.prioridad));
+      final prioridad = _prioridadPeso(
+        b.prioridad,
+      ).compareTo(_prioridadPeso(a.prioridad));
       if (prioridad != 0) return prioridad;
-      return _fecha(a.fechaCreacion).compareTo(_fecha(b.fechaCreacion));
+      final fa =
+          _fecha(a.fechaCreacion) ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final fb =
+          _fecha(b.fechaCreacion) ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return fa.compareTo(fb);
     });
 
     return DashboardSnapshot(
@@ -250,7 +257,8 @@ class DashboardSnapshot {
         sinAsignar: activos
             .where((ticket) => ticket.idTecnicoAsignado == null)
             .length,
-        promedioResolucionMinutos: promedio,
+        promedioResolucionMinutos: _average(minutosResolucion),
+        promedioPrimeraRespuestaMinutos: _average(minutosPrimeraRespuesta),
         tasaResolucion: scoped.isEmpty
             ? 0
             : resueltos.length * 100 / scoped.length,
@@ -275,6 +283,55 @@ class DashboardSnapshot {
     );
   }
 
+  static double? _average(List<double> values) {
+    if (values.isEmpty) return null;
+    return values.reduce((a, b) => a + b) / values.length;
+  }
+
+  static DateTime? _parseHonduras(String? iso) {
+    if (iso == null || iso.isEmpty) return null;
+    final raw = iso.trim();
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) return null;
+    if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(raw)) {
+      return DateTime(parsed.year, parsed.month, parsed.day);
+    }
+    if (parsed.isUtc ||
+        RegExp(r'(Z|[+-]\d{2}:?\d{2})$', caseSensitive: false).hasMatch(raw)) {
+      return HondurasTime.fromInstant(parsed);
+    }
+    return DateTime(
+      parsed.year,
+      parsed.month,
+      parsed.day,
+      parsed.hour,
+      parsed.minute,
+      parsed.second,
+      parsed.millisecond,
+      parsed.microsecond,
+    );
+  }
+
+  static double? _minutesBetween(String? startIso, String? endIso) {
+    final start = _parseHonduras(startIso);
+    final end = _parseHonduras(endIso);
+    if (start == null || end == null) return null;
+    final diff = end.difference(start).inMinutes;
+    return (diff < 0 ? 0 : diff).toDouble();
+  }
+
+  static double? _minutosPrimeraRespuesta(Ticket ticket) {
+    return _minutesBetween(ticket.fechaCreacion, ticket.fechaInicioAtencion);
+  }
+
+  static double? _minutosResolucion(Ticket ticket) {
+    if (ticket.fechaResolucion == null) return null;
+    if (ticket.estado != 'RESUELTO' && ticket.estado != 'CERRADO') {
+      return null;
+    }
+    return _minutesBetween(ticket.fechaCreacion, ticket.fechaResolucion);
+  }
+
   static bool _esActivo(Ticket ticket) =>
       ticket.estado == 'ABIERTO' ||
       ticket.estado == 'ASIGNADO' ||
@@ -289,11 +346,7 @@ class DashboardSnapshot {
   static int _prioridadPeso(String prioridad) =>
       prioridad == 'CRITICA' ? 2 : (prioridad == 'ALTA' ? 1 : 0);
 
-  static DateTime _fecha(String value) {
-    final parsed = DateTime.tryParse(value);
-    if (parsed == null) return DateTime.fromMillisecondsSinceEpoch(0);
-    return HondurasTime.fromInstant(parsed);
-  }
+  static DateTime? _fecha(String? value) => _parseHonduras(value);
 
   static const _meses = [
     'Ene',
@@ -341,7 +394,8 @@ class DashboardSnapshot {
     final creados = <int, int>{for (var i = 0; i < keys.length; i++) i: 0};
     final resueltos = <int, int>{for (var i = 0; i < keys.length; i++) i: 0};
 
-    int? bucketOf(DateTime fecha) {
+    int? bucketOf(DateTime? fecha) {
+      if (fecha == null) return null;
       final key = historico
           ? DateTime(fecha.year, fecha.month)
           : DateTime(anioReferencia, fecha.month);
@@ -355,12 +409,10 @@ class DashboardSnapshot {
       final creacion = bucketOf(_fecha(ticket.fechaCreacion));
       if (creacion != null) creados[creacion] = creados[creacion]! + 1;
 
-      final fechaResolucion = ticket.fechaResolucion;
-      if (fechaResolucion != null) {
-        final resolucion = bucketOf(_fecha(fechaResolucion));
-        if (resolucion != null && _esResuelto(ticket)) {
-          resueltos[resolucion] = resueltos[resolucion]! + 1;
-        }
+      final fechaResolucion = _fecha(ticket.fechaResolucion);
+      final resolucion = bucketOf(fechaResolucion);
+      if (resolucion != null && _esResuelto(ticket)) {
+        resueltos[resolucion] = resueltos[resolucion]! + 1;
       }
     }
 

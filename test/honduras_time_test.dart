@@ -12,49 +12,17 @@ void main() {
       expect(honduras.day, 8);
     });
 
-    test('clasifica las cinco franjas horarias con limites exactos', () {
-      DayPhase at(int hour, [int minute = 0]) =>
-          HondurasTime.phaseFor(DateTime.utc(2026, 12, 8, hour, minute));
+    test('muestra sol de 06:00 a 05:59 p. m. y luna desde las 06:00 p. m.', () {
+      SkyPhase at(int hour, [int minute = 0]) =>
+          HondurasTime.celestialFor(DateTime.utc(2026, 12, 8, hour, minute));
 
-      expect(at(4, 59), DayPhase.night);
-      expect(at(5), DayPhase.sunrise);
-      expect(at(6, 59), DayPhase.sunrise);
-      expect(at(7), DayPhase.morning);
-      expect(at(11, 59), DayPhase.morning);
-      expect(at(12), DayPhase.noon);
-      expect(at(15, 59), DayPhase.noon);
-      expect(at(16), DayPhase.sunset);
-      expect(at(18, 29), DayPhase.sunset);
-      expect(at(18, 30), DayPhase.night);
-      expect(at(23, 59), DayPhase.night);
-      expect(at(0), DayPhase.night);
-    });
-
-    test('el progreso de cada fase avanza de 0 a 1', () {
-      double progress(int hour, [int minute = 0]) =>
-          HondurasTime.phaseProgress(DateTime.utc(2026, 12, 8, hour, minute));
-
-      expect(progress(5), 0);
-      expect(progress(6), closeTo(0.5, 0.0001));
-      expect(progress(7), 0);
-      expect(progress(9, 30), closeTo(0.5, 0.0001));
-      expect(progress(12), 0);
-      expect(progress(14), closeTo(0.5, 0.0001));
-      expect(progress(16), 0);
-      expect(progress(17, 15), closeTo(0.5, 0.0001));
-      expect(progress(18, 30), 0);
-      expect(progress(23, 45), closeTo(0.5, 0.0001));
-      expect(progress(0), closeTo(330 / 630, 0.0001));
-      expect(progress(4, 59), closeTo(629 / 630, 0.0001));
-    });
-
-    test('el progreso del dia avanza de 0 a 1', () {
-      expect(HondurasTime.dayProgress(DateTime.utc(2026, 12, 8, 7)), 0);
-      expect(
-        HondurasTime.dayProgress(DateTime.utc(2026, 12, 8, 12, 45)),
-        closeTo(0.5, 0.0001),
-      );
-      expect(HondurasTime.dayProgress(DateTime.utc(2026, 12, 8, 18, 30)), 1);
+      expect(at(5, 59), SkyPhase.moon);
+      expect(at(6), SkyPhase.sun);
+      expect(at(12), SkyPhase.sun);
+      expect(at(17, 59), SkyPhase.sun);
+      expect(at(18), SkyPhase.moon);
+      expect(at(23, 59), SkyPhase.moon);
+      expect(at(0), SkyPhase.moon);
     });
 
     test('formatea hora de 12 horas, meridiano y fecha en espanol', () {

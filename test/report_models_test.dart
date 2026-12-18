@@ -49,8 +49,9 @@ Ticket _ticket({
         : nivelSatisfaccion >= 4,
     fechaResolucion: minutosResolucion == null
         ? null
-        : '2026-03-0$id'
-              'T10:00:00.000Z',
+        : DateTime.parse('2026-03-0${id}T09:00:00.000Z')
+              .add(Duration(minutes: minutosResolucion))
+              .toIso8601String(),
   );
 }
 
@@ -186,7 +187,19 @@ void main() {
       expect(snapshot.topRequesters.first.totalTickets, 3);
       expect(snapshot.tiemposResolucion, hasLength(1));
       expect(snapshot.tiemposResolucion.single.promedioMinutos, 90);
-      expect(snapshot.tiemposResolucion.single.tecnico, 'Ana');
+      expect(snapshot.tiemposResolucion.single.label, 'Hardware');
+      expect(snapshot.tiemposResolucion.single.muestras, 2);
+      expect(snapshot.tiemposResolucionPorPrioridad, hasLength(4));
+      final alta = snapshot.tiemposResolucionPorPrioridad.firstWhere(
+        (item) => item.key == 'ALTA',
+      );
+      final baja = snapshot.tiemposResolucionPorPrioridad.firstWhere(
+        (item) => item.key == 'BAJA',
+      );
+      expect(alta.promedioMinutos, 60);
+      expect(alta.muestras, 1);
+      expect(baja.promedioMinutos, 120);
+      expect(baja.muestras, 1);
     });
 
     test('un snapshot vacio no genera promedios ni agrupaciones', () {

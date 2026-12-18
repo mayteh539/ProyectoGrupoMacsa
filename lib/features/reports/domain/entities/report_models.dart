@@ -4,6 +4,24 @@ import '../../../../core/utils/honduras_time.dart';
 
 import '../../../tickets/domain/entities/ticket.dart';
 
+class TimeMetric {
+  const TimeMetric({
+    required this.label,
+    required this.key,
+    required this.promedioMinutos,
+    required this.muestras,
+    required this.total,
+  });
+
+  final String label;
+  final String key;
+  final double? promedioMinutos;
+  final int muestras;
+  final int total;
+
+  bool get hasData => muestras > 0 && promedioMinutos != null;
+}
+
 class DashboardSummary {
   const DashboardSummary({
     required this.totalTickets,
@@ -19,6 +37,9 @@ class DashboardSummary {
     required this.totalEncuestas,
     required this.pendientesEncuesta,
     this.promedioMinutosResolucion,
+    this.promedioMinutosPrimeraRespuesta,
+    this.muestrasResolucion = 0,
+    this.muestrasPrimeraRespuesta = 0,
     this.promedioSatisfaccion,
   });
 
@@ -33,6 +54,9 @@ class DashboardSummary {
   final int creadosSemana;
   final int creadosMes;
   final double? promedioMinutosResolucion;
+  final double? promedioMinutosPrimeraRespuesta;
+  final int muestrasResolucion;
+  final int muestrasPrimeraRespuesta;
   final double? promedioSatisfaccion;
   final int totalEncuestas;
   final int pendientesEncuesta;
@@ -226,6 +250,7 @@ class ReportSnapshot {
     required this.topEquipos,
     required this.topRequesters,
     required this.tiemposResolucion,
+    required this.tiemposResolucionPorPrioridad,
     required this.satisfaccion,
     required this.resumen,
     required this.totalesPorEstado,
@@ -241,7 +266,8 @@ class ReportSnapshot {
   final List<CountByKey> porCentroCosto;
   final List<TopEquipment> topEquipos;
   final List<TopRequester> topRequesters;
-  final List<ResolutionTime> tiemposResolucion;
+  final List<TimeMetric> tiemposResolucion;
+  final List<TimeMetric> tiemposResolucionPorPrioridad;
   final SatisfactionSummary satisfaccion;
   final DashboardSummary resumen;
   final Map<String, int> totalesPorEstado;
@@ -272,19 +298,15 @@ class ReportSnapshot {
                   .map((ticket) => ticket.nivelSatisfaccion!)
                   .reduce((a, b) => a + b) /
               encuestas.length;
-    final resueltosConTiempo = tickets
-        .where(
-          (ticket) =>
-              ticket.minutosResolucion != null &&
-              (ticket.estado == 'RESUELTO' || ticket.estado == 'CERRADO'),
-        )
+
+    final minutosPrimeraRespuesta = tickets
+        .map(_minutosPrimeraRespuesta)
+        .whereType<double>()
         .toList();
-    final promedioMinutos = resueltosConTiempo.isEmpty
-        ? null
-        : resueltosConTiempo
-                  .map((ticket) => ticket.minutosResolucion!)
-                  .reduce((a, b) => a + b) /
-              resueltosConTiempo.length;
+    final minutosResolucion = tickets
+        .map(_minutosResolucion)
+        .whereType<double>()
+        .toList();
 
     final now = HondurasTime.now();
     final hoy = DateTime(now.year, now.month, now.day);
@@ -308,7 +330,8 @@ class ReportSnapshot {
       ),
       topEquipos: _topEquipos(tickets),
       topRequesters: _topRequesters(tickets),
-      tiemposResolucion: _tiemposResolucion(resueltosConTiempo),
+      tiemposResolucion: _tiemposResolucionPorCategoria(tickets),
+      tiemposResolucionPorPrioridad: _tiemposResolucionPorPrioridad(tickets),
       satisfaccion: SatisfactionSummary(
         totalEncuestas: encuestas.length,
         promedioSatisfaccion: promedioSatisfaccion,
@@ -346,7 +369,10 @@ class ReportSnapshot {
                   ticket.estado == 'RESUELTO' && ticket.idEncuesta == null,
             )
             .length,
-        promedioMinutosResolucion: promedioMinutos,
+        promedioMinutosResolucion: _average(minutosResolucion),
+        promedioMinutosPrimeraRespuesta: _average(minutosPrimeraRespuesta),
+        muestrasResolucion: minutosResolucion.length,
+        muestrasPrimeraRespuesta: minutosPrimeraRespuesta.length,
         promedioSatisfaccion: promedioSatisfaccion,
       ),
       totalesPorEstado: totalesPorEstado,
@@ -355,11 +381,60 @@ class ReportSnapshot {
     );
   }
 
+  static double? _average(List<double> values) {
+    if (values.isEmpty) return null;
+    return values.reduce((a, b) => a + b) / values.length;
+  }
+
+  static DateTime? _parseHonduras(String? iso) {
+    if (iso == null || iso.isEmpty) return null;
+    final raw = iso.trim();
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) return null;
+    if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(raw)) {
+      return DateTime(parsed.year, parsed.month, parsed.day);
+    }
+    if (parsed.isUtc ||
+        RegExp(r'(Z|[+-]\d{2}:?\d{2})$', caseSensitive: false).hasMatch(raw)) {
+      return HondurasTime.fromInstant(parsed);
+    }
+    return DateTime(
+      parsed.year,
+      parsed.month,
+      parsed.day,
+      parsed.hour,
+      parsed.minute,
+      parsed.second,
+      parsed.millisecond,
+      parsed.microsecond,
+    );
+  }
+
+  static double? _minutesBetween(String? startIso, String? endIso) {
+    final start = _parseHonduras(startIso);
+    final end = _parseHonduras(endIso);
+    if (start == null || end == null) return null;
+    final diff = end.difference(start).inMinutes;
+    return (diff < 0 ? 0 : diff).toDouble();
+  }
+
+  static double? _minutosPrimeraRespuesta(Ticket ticket) {
+    return _minutesBetween(ticket.fechaCreacion, ticket.fechaInicioAtencion);
+  }
+
+  static double? _minutosResolucion(Ticket ticket) {
+    if (ticket.fechaResolucion == null) return null;
+    if (ticket.estado != 'RESUELTO' && ticket.estado != 'CERRADO') {
+      return null;
+    }
+    return _minutesBetween(ticket.fechaCreacion, ticket.fechaResolucion);
+  }
+
   static int _creadosDesde(List<Ticket> tickets, DateTime desde) {
     return tickets.where((ticket) {
-      final fecha = DateTime.tryParse(ticket.fechaCreacion);
+      final fecha = _parseHonduras(ticket.fechaCreacion);
       if (fecha == null) return false;
-      return !HondurasTime.fromInstant(fecha).isBefore(desde);
+      return !fecha.isBefore(desde);
     }).length;
   }
 
@@ -460,35 +535,67 @@ class ReportSnapshot {
     return items.take(10).toList();
   }
 
-  static List<ResolutionTime> _tiemposResolucion(List<Ticket> tickets) {
+  static List<TimeMetric> _tiemposResolucionPorCategoria(
+    List<Ticket> tickets,
+  ) {
     final groups = <String, List<Ticket>>{};
     for (final ticket in tickets) {
-      final key = '${ticket.idTecnicoAsignado ?? 0}|${ticket.nombreCategoria}';
+      final key = ticket.nombreCategoria.trim().isEmpty
+          ? 'Sin categoría'
+          : ticket.nombreCategoria.trim();
       groups.putIfAbsent(key, () => []).add(ticket);
     }
     final items = groups.entries.map((entry) {
-      final first = entry.value.first;
-      final promedio =
-          entry.value
-              .map((ticket) => ticket.minutosResolucion!)
-              .reduce((a, b) => a + b) /
-          entry.value.length;
-      return ResolutionTime(
-        idTecnicoAsignado: first.idTecnicoAsignado ?? 0,
-        tecnico: first.tecnico?.isNotEmpty == true
-            ? first.tecnico!
-            : 'Sin asignar',
-        nombreCategoria: first.nombreCategoria,
-        resueltos: entry.value.length,
-        promedioMinutos: promedio,
+      final muestras = entry.value
+          .map(_minutosResolucion)
+          .whereType<double>()
+          .toList();
+      return TimeMetric(
+        label: entry.key,
+        key: entry.key,
+        promedioMinutos: _average(muestras),
+        muestras: muestras.length,
+        total: entry.value.length,
       );
     }).toList();
     items.sort((a, b) {
-      final comparator = (b.promedioMinutos ?? 0).compareTo(
-        a.promedioMinutos ?? 0,
-      );
-      return comparator != 0 ? comparator : a.tecnico.compareTo(b.tecnico);
+      final aProm = a.promedioMinutos ?? -1;
+      final bProm = b.promedioMinutos ?? -1;
+      final comparator = bProm.compareTo(aProm);
+      if (comparator != 0) return comparator;
+      final byCount = b.muestras.compareTo(a.muestras);
+      return byCount != 0 ? byCount : a.label.compareTo(b.label);
     });
     return items;
+  }
+
+  static List<TimeMetric> _tiemposResolucionPorPrioridad(
+    List<Ticket> tickets,
+  ) {
+    const prioridades = <(String, String)>[
+      ('CRITICA', 'Crítica'),
+      ('ALTA', 'Alta'),
+      ('MEDIA', 'Media'),
+      ('BAJA', 'Baja'),
+    ];
+    return [
+      for (final prioridad in prioridades)
+        () {
+          final grupo = tickets
+              .where((ticket) => ticket.prioridad == prioridad.$1)
+              .toList();
+          final muestras = grupo
+              .map(_minutosResolucion)
+              .whereType<double>()
+              .toList();
+          return TimeMetric(
+            label: prioridad.$2,
+            key: prioridad.$1,
+            promedioMinutos: _average(muestras),
+            muestras: muestras.length,
+            total: grupo.length,
+          );
+        }(),
+    ];
   }
 }

@@ -94,26 +94,30 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  test('usa un icono distinto para cada franja horaria', () {
-    expect(
-      HondurasClock.iconForPhase(DayPhase.sunrise),
-      Icons.wb_twilight_rounded,
+  testWidgets('el indicador se dibuja con codigo y no usa imagenes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: Center(child: HondurasClock())),
+      ),
     );
-    expect(
-      HondurasClock.iconForPhase(DayPhase.morning),
-      Icons.wb_sunny_rounded,
-    );
-    expect(HondurasClock.iconForPhase(DayPhase.noon), Icons.light_mode_rounded);
-    expect(
-      HondurasClock.iconForPhase(DayPhase.sunset),
-      Icons.wb_sunny_outlined,
-    );
-    expect(HondurasClock.iconForPhase(DayPhase.night), Icons.dark_mode_rounded);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CustomPaint), findsWidgets);
+    expect(find.byType(Image), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('usa un icono distinto para sol y luna', () {
+    expect(HondurasClock.iconForPhase(SkyPhase.sun), Icons.wb_sunny_rounded);
+    expect(HondurasClock.iconForPhase(SkyPhase.moon), Icons.dark_mode_rounded);
 
     final icons = {
-      for (final phase in DayPhase.values) HondurasClock.iconForPhase(phase),
+      for (final phase in SkyPhase.values) HondurasClock.iconForPhase(phase),
     };
-    expect(icons, hasLength(DayPhase.values.length));
+    expect(icons, hasLength(SkyPhase.values.length));
   });
 
   for (final ancho in <double>[280, 320, 360, 600]) {
@@ -191,6 +195,32 @@ void main() {
     expect(headerRect.bottom, 24 + HondurasClockHeader.compactHeight);
     expect(clockRect.top, greaterThanOrEqualTo(24));
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('tocar el reloj abre la vista minimalista del ciclo solar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: Center(child: HondurasClock())),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byType(HondurasClock));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Hora oficial de Honduras (UTC-6)'), findsOneWidget);
+    expect(find.byType(CustomPaint), findsWidgets);
+
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

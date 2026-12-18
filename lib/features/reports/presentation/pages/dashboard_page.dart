@@ -547,11 +547,16 @@ class _KpiGrid extends StatelessWidget {
         color: AppTheme.primary,
       ),
       _KpiData(
+        label: 'Tiempo promedio de primera respuesta',
+        value: formatDuracion(kpis.promedioPrimeraRespuestaMinutos),
+        caption: 'Creación -> En proceso',
+        icon: Icons.reply_outlined,
+        color: AppTheme.accentTeal,
+      ),
+      _KpiData(
         label: 'Tiempo promedio de resolución',
-        value: kpis.promedioResolucionMinutos == null
-            ? '—'
-            : formatDuracion(kpis.promedioResolucionMinutos),
-        caption: 'Desde creación hasta resolución',
+        value: formatDuracion(kpis.promedioResolucionMinutos),
+        caption: 'Creación -> Resuelto',
         icon: Icons.timer_outlined,
         color: AppTheme.primary,
       ),

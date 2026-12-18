@@ -440,13 +440,11 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                             ? const Text('Sin datos disponibles.')
                             : _RequestersTable(items: data.topRequesters),
                       ),
-                      _snapshotCard(
-                        title: 'Tiempos de resolución',
+                                            _snapshotCard(
+                        title: 'Tiempos de atención y resolución',
                         icon: Icons.timer_outlined,
                         value: snapshot,
-                        builder: (data) => data.tiemposResolucion.isEmpty
-                            ? const Text('Sin datos disponibles.')
-                            : _ResolutionTable(items: data.tiemposResolucion),
+                        builder: (data) => _ResolutionMetricsPanel(snapshot: data),
                       ),
                       _snapshotCard(
                         title: 'Satisfacción',
@@ -1333,62 +1331,363 @@ class _RequestersTable extends StatelessWidget {
   }
 }
 
-class _ResolutionTable extends StatelessWidget {
-  const _ResolutionTable({required this.items});
+class _ResolutionMetricsPanel extends StatelessWidget {
+  const _ResolutionMetricsPanel({required this.snapshot});
 
-  final List<ResolutionTime> items;
+  final ReportSnapshot snapshot;
 
   @override
   Widget build(BuildContext context) {
+    final resumen = snapshot.resumen;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            _MetricTile(
+              label: 'Tiempo promedio de primera respuesta',
+              value: formatDuracion(resumen.promedioMinutosPrimeraRespuesta),
+              detail:
+                  '${resumen.muestrasPrimeraRespuesta} ticket(s) con inicio de atención · Creación -> En proceso',
+              icon: Icons.reply_outlined,
+              color: AppTheme.accentTeal,
+            ),
+            _MetricTile(
+              label: 'Tiempo promedio de resolución',
+              value: formatDuracion(resumen.promedioMinutosResolucion),
+              detail:
+                  '${resumen.muestrasResolucion} ticket(s) resueltos con marca real · Creación -> Resuelto',
+              icon: Icons.timer_outlined,
+              color: AppTheme.primary,
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        const _SubsectionTitle('Por prioridad'),
+        const SizedBox(height: 8),
+        _PriorityResolutionBars(items: snapshot.tiemposResolucionPorPrioridad),
+        const SizedBox(height: 16),
+        const _SubsectionTitle('Por categoría'),
+        const SizedBox(height: 8),
+        _CategoryResolutionBars(items: snapshot.tiemposResolucion),
+      ],
+    );
+  }
+}
+
+class _SubsectionTitle extends StatelessWidget {
+  const _SubsectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        color: AppTheme.ink,
+      ),
+    );
+  }
+}
+
+class _MetricTile extends StatelessWidget {
+  const _MetricTile({
+    required this.label,
+    required this.value,
+    required this.detail,
+    required this.icon,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final String detail;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 220, maxWidth: 360),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceSubtle,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.border),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 18, color: color),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.inkMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    detail,
+                    style: const TextStyle(fontSize: 10.5, color: AppTheme.inkMuted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PriorityResolutionBars extends StatelessWidget {
+  const _PriorityResolutionBars({required this.items});
+
+  final List<TimeMetric> items;
+
+  static Color _color(String key) => switch (key) {
+        'CRITICA' => const Color(0xFFEF4444),
+        'ALTA' => const Color(0xFFF97316),
+        'MEDIA' => const Color(0xFFEAB308),
+        'BAJA' => const Color(0xFF22C55E),
+        _ => AppTheme.chartBar,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final maxValue = items
+        .map((item) => item.promedioMinutos ?? 0)
+        .fold<double>(0, (a, b) => b > a ? b : a);
     return Column(
       children: [
-        for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) const Divider(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        for (final item in items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final narrow = constraints.maxWidth < 460;
+                final valueLabel = formatDuracion(item.promedioMinutos);
+                final detail = '${item.muestras}/${item.total} con marca real';
+                final bar = _MetricBar(
+                  fraction:
+                      maxValue == 0 ? 0 : (item.promedioMinutos ?? 0) / maxValue,
+                  color: _color(item.key),
+                );
+                final label = Row(
                   children: [
-                    Text(
-                      items[i].tecnico,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: _color(item.key),
+                        borderRadius: BorderRadius.circular(3),
                       ),
                     ),
-                    Text(
-                      '${items[i].nombreCategoria} · ${items[i].resueltos} resuelto(s)',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        item.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        valueLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.ink,
+                        ),
                       ),
                     ),
                   ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.accentTeal.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  formatDuracion(items[i].promedioMinutos),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.accentTeal,
-                  ),
-                ),
-              ),
-            ],
+                );
+                final meta = Text(
+                  detail,
+                  style: const TextStyle(fontSize: 10.5, color: AppTheme.inkMuted),
+                );
+                if (narrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      label,
+                      const SizedBox(height: 4),
+                      bar,
+                      const SizedBox(height: 2),
+                      meta,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    SizedBox(width: 140, child: label),
+                    const SizedBox(width: 10),
+                    Expanded(child: bar),
+                    const SizedBox(width: 10),
+                    SizedBox(width: 130, child: meta),
+                  ],
+                );
+              },
+            ),
           ),
-        ],
       ],
+    );
+  }
+}
+
+class _CategoryResolutionBars extends StatelessWidget {
+  const _CategoryResolutionBars({required this.items});
+
+  final List<TimeMetric> items;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) {
+      return const Text(
+        'Sin datos disponibles.',
+        style: TextStyle(color: AppTheme.inkMuted),
+      );
+    }
+    final visible = items.take(8).toList();
+    final maxValue = visible
+        .map((item) => item.promedioMinutos ?? 0)
+        .fold<double>(0, (a, b) => b > a ? b : a);
+    return Column(
+      children: [
+        for (final item in visible)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final narrow = constraints.maxWidth < 460;
+                final valueLabel = formatDuracion(item.promedioMinutos);
+                final bar = _MetricBar(
+                  fraction:
+                      maxValue == 0 ? 0 : (item.promedioMinutos ?? 0) / maxValue,
+                  color: AppTheme.chartBar,
+                );
+                final right = Text(
+                  '$valueLabel · ${item.muestras} ticket(s)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: AppTheme.inkMuted),
+                );
+                if (narrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      bar,
+                      const SizedBox(height: 2),
+                      right,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    SizedBox(
+                      width: 160,
+                      child: Text(
+                        item.label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: bar),
+                    const SizedBox(width: 10),
+                    SizedBox(width: 150, child: right),
+                  ],
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _MetricBar extends StatelessWidget {
+  const _MetricBar({required this.fraction, required this.color});
+
+  final double fraction;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 10,
+      decoration: BoxDecoration(
+        color: AppTheme.chartBarTrack,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: FractionallySizedBox(
+          widthFactor: fraction.clamp(0.0, 1.0),
+          child: Container(
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
