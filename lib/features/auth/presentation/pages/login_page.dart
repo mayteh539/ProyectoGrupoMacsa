@@ -38,144 +38,29 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final auth = ref.watch(authProvider);
 
     return Scaffold(
-      body: Container(
-        color: AppTheme.scaffoldBackground,
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 980),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final wide = constraints.maxWidth >= 820;
-                    final form = _LoginCard(
-                      formKey: _formKey,
-                      usuarioController: _usuarioController,
-                      passwordController: _passwordController,
-                      obscure: _obscure,
-                      onToggleObscure: () =>
-                          setState(() => _obscure = !_obscure),
-                      onSubmit: _submit,
-                      isSubmitting: auth.isSubmitting,
-                      error: auth.error,
-                    );
-
-                    if (!wide) return form;
-
-                    return Row(
-                      children: [
-                        const Expanded(flex: 5, child: _BrandPanel()),
-                        const SizedBox(width: 40),
-                        Expanded(flex: 4, child: form),
-                      ],
-                    );
-                  },
-                ),
+      backgroundColor: AppTheme.scaffoldBackground,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: MediaQuery.sizeOf(context).width < 400 ? 16 : 24,
+              vertical: 24,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 430),
+              child: _LoginCard(
+                formKey: _formKey,
+                usuarioController: _usuarioController,
+                passwordController: _passwordController,
+                obscure: _obscure,
+                onToggleObscure: () => setState(() => _obscure = !_obscure),
+                onSubmit: _submit,
+                isSubmitting: auth.isSubmitting,
+                error: auth.error,
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _BrandPanel extends StatelessWidget {
-  const _BrandPanel();
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.seed.withValues(alpha: 0.12),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Image.asset(
-              'assets/images/imagenTicket.png',
-              width: 84,
-              height: 84,
-              fit: BoxFit.cover,
-            ),
-          ),
-        ),
-        const SizedBox(height: 28),
-        Text(
-          'Soporte tecnico\nGrupo Macsa',
-          style: textTheme.displaySmall?.copyWith(
-            fontWeight: FontWeight.w800,
-            height: 1.1,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'Reporta fallas de equipos, da seguimiento a tus tickets y evalua la atencion del departamento de IT.',
-          style: textTheme.bodyLarge?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            height: 1.5,
-          ),
-        ),
-        const SizedBox(height: 28),
-        const Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            _FeatureChip(
-              icon: Icons.confirmation_number_outlined,
-              label: 'Folios TCK',
-            ),
-            _FeatureChip(
-              icon: Icons.timeline_rounded,
-              label: 'Kardex auditable',
-            ),
-            _FeatureChip(
-              icon: Icons.star_outline_rounded,
-              label: 'Encuesta de calidad',
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _FeatureChip extends StatelessWidget {
-  const _FeatureChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18, color: AppTheme.seed),
-          const SizedBox(width: 8),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-        ],
       ),
     );
   }
@@ -226,7 +111,8 @@ class _LoginCard extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               Text(
-                'Iniciar sesion',
+                'Iniciar sesión',
+                textAlign: TextAlign.center,
                 style: textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -234,6 +120,7 @@ class _LoginCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 'Acceda con su cuenta corporativa.',
+                textAlign: TextAlign.center,
                 style: textTheme.bodyMedium?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -255,9 +142,12 @@ class _LoginCard extends StatelessWidget {
                 obscureText: obscure,
                 onFieldSubmitted: (_) => onSubmit(),
                 decoration: InputDecoration(
-                  labelText: 'Contrasena',
+                  labelText: 'Contraseña',
                   prefixIcon: const Icon(Icons.lock_outline_rounded),
                   suffixIcon: IconButton(
+                    tooltip: obscure
+                        ? 'Mostrar contraseña'
+                        : 'Ocultar contraseña',
                     onPressed: onToggleObscure,
                     icon: Icon(
                       obscure
@@ -267,7 +157,7 @@ class _LoginCard extends StatelessWidget {
                   ),
                 ),
                 validator: (value) =>
-                    Validators.required(value, 'La contrasena'),
+                    Validators.required(value, 'La contraseña'),
               ),
               if (error != null) ...[
                 const SizedBox(height: 16),
