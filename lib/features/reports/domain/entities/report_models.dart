@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/utils/honduras_time.dart';
 
+import '../../../external_support/domain/entities/external_support_models.dart';
 import '../../../tickets/domain/entities/ticket.dart';
 
 class TimeMetric {
@@ -40,6 +41,8 @@ class DashboardSummary {
     this.promedioMinutosPrimeraRespuesta,
     this.muestrasResolucion = 0,
     this.muestrasPrimeraRespuesta = 0,
+    this.promedioMinutosExterno,
+    this.muestrasExternas = 0,
     this.promedioSatisfaccion,
   });
 
@@ -57,6 +60,11 @@ class DashboardSummary {
   final double? promedioMinutosPrimeraRespuesta;
   final int muestrasResolucion;
   final int muestrasPrimeraRespuesta;
+
+  /// Tiempo consumido por escalaciones a proveedores con fecha de retorno.
+  final double? promedioMinutosExterno;
+  final int muestrasExternas;
+
   final double? promedioSatisfaccion;
   final int totalEncuestas;
   final int pendientesEncuesta;
@@ -256,6 +264,7 @@ class ReportSnapshot {
     required this.totalesPorEstado,
     required this.estados,
     required this.prioridades,
+    this.tiemposExternos = const [],
   });
 
   final List<Ticket> tickets;
@@ -277,7 +286,14 @@ class ReportSnapshot {
   final List<String> estados;
   final List<String> prioridades;
 
-  factory ReportSnapshot.fromTickets(List<Ticket> tickets) {
+  /// Promedio de tiempo externo por sistema/proveedor, separado del tiempo de
+  /// atención interna para no mezclar responsabilidades en las métricas.
+  final List<TimeMetric> tiemposExternos;
+
+  factory ReportSnapshot.fromTickets(
+    List<Ticket> tickets, {
+    List<ExternalEscalation> escalaciones = const [],
+  }) {
     final totalesPorEstado = <String, int>{};
     for (final ticket in tickets) {
       totalesPorEstado[ticket.estado] =
@@ -305,6 +321,17 @@ class ReportSnapshot {
         .toList();
     final minutosResolucion = tickets
         .map(_minutosResolucion)
+        .whereType<double>()
+        .toList();
+    // El tiempo externo solo entra en el informe cuando su ticket también está
+    // dentro de los filtros; así no se mezclan escalaciones de otros periodos.
+    final idsVisibles = tickets.map((ticket) => ticket.idTicket).toSet();
+    final escalacionesVisibles = escalaciones
+        .where((escalacion) => idsVisibles.contains(escalacion.idTicket))
+        .toList();
+    final tiemposExternos = _tiemposExternos(escalacionesVisibles);
+    final minutosExternos = escalacionesVisibles
+        .map(_minutosExternos)
         .whereType<double>()
         .toList();
 
@@ -373,11 +400,14 @@ class ReportSnapshot {
         promedioMinutosPrimeraRespuesta: _average(minutosPrimeraRespuesta),
         muestrasResolucion: minutosResolucion.length,
         muestrasPrimeraRespuesta: minutosPrimeraRespuesta.length,
+        promedioMinutosExterno: _average(minutosExternos),
+        muestrasExternas: minutosExternos.length,
         promedioSatisfaccion: promedioSatisfaccion,
       ),
       totalesPorEstado: totalesPorEstado,
       estados: estados,
       prioridades: prioridades,
+      tiemposExternos: tiemposExternos,
     );
   }
 
@@ -428,6 +458,54 @@ class ReportSnapshot {
       return null;
     }
     return _minutesBetween(ticket.fechaCreacion, ticket.fechaResolucion);
+  }
+
+  /// Solo cuenta el tiempo externo de escalaciones que ya tienen retorno.
+  static double? _minutosExternos(ExternalEscalation escalacion) {
+    if (escalacion.fechaRetornoIso == null) return null;
+    return _minutesBetween(
+      escalacion.fechaEscalacionIso,
+      escalacion.fechaRetornoIso,
+    );
+  }
+
+  static List<TimeMetric> _tiemposExternos(
+    List<ExternalEscalation> escalaciones,
+  ) {
+    final totales = <String, int>{};
+    final minutos = <String, List<double>>{};
+    for (final escalacion in escalaciones) {
+      final proveedor = escalacion.proveedor.trim();
+      final sistema = escalacion.nombreSistema.trim();
+      final key = [
+        proveedor,
+        sistema,
+      ].where((value) => value.isNotEmpty).join(' — ');
+      final etiqueta = key.isEmpty ? 'Sin proveedor' : key;
+      totales[etiqueta] = (totales[etiqueta] ?? 0) + 1;
+      final value = _minutosExternos(escalacion);
+      if (value == null) continue;
+      minutos.putIfAbsent(etiqueta, () => []).add(value);
+    }
+
+    final items = totales.entries.map((entry) {
+      final values = minutos[entry.key] ?? const <double>[];
+      return TimeMetric(
+        label: entry.key,
+        key: entry.key,
+        promedioMinutos: _average(values),
+        muestras: values.length,
+        total: entry.value,
+      );
+    }).toList();
+    items.sort((a, b) {
+      final comparator = (b.promedioMinutos ?? -1).compareTo(
+        a.promedioMinutos ?? -1,
+      );
+      if (comparator != 0) return comparator;
+      return a.label.compareTo(b.label);
+    });
+    return items;
   }
 
   static int _creadosDesde(List<Ticket> tickets, DateTime desde) {

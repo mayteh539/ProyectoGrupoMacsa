@@ -7,6 +7,9 @@ import 'package:macsa_tickets_app/features/audit/domain/entities/auditoria_event
 import 'package:macsa_tickets_app/features/audit/domain/repositories/auditoria_repository.dart';
 import 'package:macsa_tickets_app/features/audit/presentation/pages/auditoria_page.dart';
 import 'package:macsa_tickets_app/features/audit/presentation/providers/auditoria_provider.dart';
+import 'package:macsa_tickets_app/features/external_support/data/external_support_local_store.dart';
+import 'package:macsa_tickets_app/features/external_support/domain/entities/external_support_models.dart';
+import 'package:macsa_tickets_app/features/external_support/presentation/providers/external_support_provider.dart';
 import 'package:macsa_tickets_app/features/notifications/domain/entities/notificacion.dart';
 import 'package:macsa_tickets_app/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:macsa_tickets_app/features/notifications/presentation/providers/notifications_provider.dart';
@@ -35,6 +38,11 @@ class _FakeNotificationsRepository implements NotificationsRepository {
 
   @override
   Future<int> markAllAsRead() async => 0;
+}
+
+class _FakeExternalAuditStore extends ExternalSupportAuditStore {
+  @override
+  Future<List<ExternalSupportAuditEntry>> load() async => const [];
 }
 
 AuditoriaEvento _evento({
@@ -104,6 +112,9 @@ Future<void> _montar(WidgetTester tester, Size tamano) async {
         ),
         notificationsRepositoryProvider.overrideWith(
           (ref) => _FakeNotificationsRepository(),
+        ),
+        externalSupportAuditStoreProvider.overrideWithValue(
+          _FakeExternalAuditStore(),
         ),
       ],
       child: MaterialApp(

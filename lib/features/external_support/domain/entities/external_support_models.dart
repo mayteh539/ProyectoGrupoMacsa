@@ -87,19 +87,19 @@ class EscalationNote {
   const EscalationNote({
     required this.id,
     required this.texto,
-    required this.fechaHora,
+    required this.fechaHoraIso,
     required this.autor,
   });
 
   final String id;
   final String texto;
-  final String fechaHora; // ISO/Honduras display-ready stored as ISO UTC-ish local label? we'll store ISO
+  final String fechaHoraIso;
   final String autor;
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'texto': texto,
-        'fechaHora': fechaHora,
+        'fechaHoraIso': fechaHoraIso,
         'autor': autor,
       };
 
@@ -107,7 +107,7 @@ class EscalationNote {
     return EscalationNote(
       id: json['id']?.toString() ?? '',
       texto: json['texto']?.toString() ?? '',
-      fechaHora: json['fechaHora']?.toString() ?? '',
+      fechaHoraIso: json['fechaHoraIso']?.toString() ?? '',
       autor: json['autor']?.toString() ?? '',
     );
   }
@@ -123,11 +123,11 @@ class ExternalEscalation {
     required this.proveedor,
     required this.folioExterno,
     required this.estado,
-    required this.fechaEscalacion,
-    this.fechaRetorno,
+    required this.fechaEscalacionIso,
+    this.fechaRetornoIso,
     this.notas = const [],
-    required this.fechaCreacion,
-    required this.fechaActualizacion,
+    required this.fechaCreacionIso,
+    required this.fechaActualizacionIso,
   });
 
   final String id;
@@ -138,40 +138,53 @@ class ExternalEscalation {
   final String proveedor;
   final String folioExterno;
   final ExternalEscalationStatus estado;
-  final String fechaEscalacion;
-  final String? fechaRetorno;
+  final String fechaEscalacionIso;
+  final String? fechaRetornoIso;
   final List<EscalationNote> notas;
-  final String fechaCreacion;
-  final String fechaActualizacion;
+  final String fechaCreacionIso;
+  final String fechaActualizacionIso;
 
   bool get cerrada => estado == ExternalEscalationStatus.cerrado;
+
+  double? get minutosExternos {
+    final inicio = DateTime.tryParse(fechaEscalacionIso);
+    final retorno = fechaRetornoIso;
+    if (inicio == null || retorno == null) return null;
+    final fin = DateTime.tryParse(retorno);
+    if (fin == null) return null;
+    final diff = fin.difference(inicio).inMinutes;
+    return (diff < 0 ? 0 : diff).toDouble();
+  }
 
   ExternalEscalation copyWith({
     String? folioExterno,
     ExternalEscalationStatus? estado,
-    String? fechaEscalacion,
-    String? fechaRetorno,
+    String? fechaEscalacionIso,
+    String? fechaRetornoIso,
     bool clearFechaRetorno = false,
     List<EscalationNote>? notas,
-    String? fechaActualizacion,
+    String? fechaActualizacionIso,
     String? nombreSistema,
     String? proveedor,
     String? idProveedorSistema,
+    String? folioTicket,
+    int? idTicket,
   }) {
     return ExternalEscalation(
       id: id,
-      idTicket: idTicket,
-      folioTicket: folioTicket,
+      idTicket: idTicket ?? this.idTicket,
+      folioTicket: folioTicket ?? this.folioTicket,
       idProveedorSistema: idProveedorSistema ?? this.idProveedorSistema,
       nombreSistema: nombreSistema ?? this.nombreSistema,
       proveedor: proveedor ?? this.proveedor,
       folioExterno: folioExterno ?? this.folioExterno,
       estado: estado ?? this.estado,
-      fechaEscalacion: fechaEscalacion ?? this.fechaEscalacion,
-      fechaRetorno: clearFechaRetorno ? null : (fechaRetorno ?? this.fechaRetorno),
+      fechaEscalacionIso: fechaEscalacionIso ?? this.fechaEscalacionIso,
+      fechaRetornoIso:
+          clearFechaRetorno ? null : (fechaRetornoIso ?? this.fechaRetornoIso),
       notas: notas ?? this.notas,
-      fechaCreacion: fechaCreacion,
-      fechaActualizacion: fechaActualizacion ?? this.fechaActualizacion,
+      fechaCreacionIso: fechaCreacionIso,
+      fechaActualizacionIso: fechaActualizacionIso ?? this.fechaActualizacionIso,
     );
   }
 
@@ -184,11 +197,11 @@ class ExternalEscalation {
         'proveedor': proveedor,
         'folioExterno': folioExterno,
         'estado': estado.name,
-        'fechaEscalacion': fechaEscalacion,
-        'fechaRetorno': fechaRetorno,
+        'fechaEscalacionIso': fechaEscalacionIso,
+        'fechaRetornoIso': fechaRetornoIso,
         'notas': notas.map((n) => n.toJson()).toList(),
-        'fechaCreacion': fechaCreacion,
-        'fechaActualizacion': fechaActualizacion,
+        'fechaCreacionIso': fechaCreacionIso,
+        'fechaActualizacionIso': fechaActualizacionIso,
       };
 
   factory ExternalEscalation.fromJson(Map<String, dynamic> json) {
@@ -202,22 +215,22 @@ class ExternalEscalation {
       proveedor: json['proveedor']?.toString() ?? '',
       folioExterno: json['folioExterno']?.toString() ?? '',
       estado: ExternalEscalationStatus.fromName(json['estado']?.toString()),
-      fechaEscalacion: json['fechaEscalacion']?.toString() ?? '',
-      fechaRetorno: json['fechaRetorno']?.toString(),
+      fechaEscalacionIso: json['fechaEscalacionIso']?.toString() ?? '',
+      fechaRetornoIso: json['fechaRetornoIso']?.toString(),
       notas: notasRaw is List
           ? notasRaw
               .whereType<Map>()
               .map((n) => EscalationNote.fromJson(Map<String, dynamic>.from(n)))
               .toList()
           : const [],
-      fechaCreacion: json['fechaCreacion']?.toString() ?? '',
-      fechaActualizacion: json['fechaActualizacion']?.toString() ?? '',
+      fechaCreacionIso: json['fechaCreacionIso']?.toString() ?? '',
+      fechaActualizacionIso: json['fechaActualizacionIso']?.toString() ?? '',
     );
   }
 }
 
-class ExternalSupportStore {
-  const ExternalSupportStore({
+class ExternalSupportStoreData {
+  const ExternalSupportStoreData({
     this.providers = const [],
     this.escalations = const [],
   });
@@ -225,19 +238,30 @@ class ExternalSupportStore {
   final List<ExternalProviderSystem> providers;
   final List<ExternalEscalation> escalations;
 
+  ExternalSupportStoreData copyWith({
+    List<ExternalProviderSystem>? providers,
+    List<ExternalEscalation>? escalations,
+  }) {
+    return ExternalSupportStoreData(
+      providers: providers ?? this.providers,
+      escalations: escalations ?? this.escalations,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'providers': providers.map((p) => p.toJson()).toList(),
         'escalations': escalations.map((e) => e.toJson()).toList(),
       };
 
-  factory ExternalSupportStore.fromJson(Map<String, dynamic> json) {
+  factory ExternalSupportStoreData.fromJson(Map<String, dynamic> json) {
     final providersRaw = json['providers'];
     final escalationsRaw = json['escalations'];
-    return ExternalSupportStore(
+    return ExternalSupportStoreData(
       providers: providersRaw is List
           ? providersRaw
               .whereType<Map>()
-              .map((p) => ExternalProviderSystem.fromJson(Map<String, dynamic>.from(p)))
+              .map((p) =>
+                  ExternalProviderSystem.fromJson(Map<String, dynamic>.from(p)))
               .toList()
           : const [],
       escalations: escalationsRaw is List
@@ -249,12 +273,54 @@ class ExternalSupportStore {
     );
   }
 
-  static ExternalSupportStore decode(String raw) {
-    if (raw.trim().isEmpty) return const ExternalSupportStore();
-    return ExternalSupportStore.fromJson(
+  static ExternalSupportStoreData decode(String raw) {
+    if (raw.trim().isEmpty) return const ExternalSupportStoreData();
+    return ExternalSupportStoreData.fromJson(
       Map<String, dynamic>.from(jsonDecode(raw) as Map),
     );
   }
 
   String encode() => jsonEncode(toJson());
+}
+
+class ExternalSupportAuditEntry {
+  const ExternalSupportAuditEntry({
+    required this.id,
+    required this.accion,
+    required this.entidad,
+    required this.detalle,
+    required this.motivo,
+    required this.actor,
+    required this.fechaIso,
+  });
+
+  final String id;
+  final String accion;
+  final String entidad;
+  final String detalle;
+  final String motivo;
+  final String actor;
+  final String fechaIso;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'accion': accion,
+        'entidad': entidad,
+        'detalle': detalle,
+        'motivo': motivo,
+        'actor': actor,
+        'fechaIso': fechaIso,
+      };
+
+  factory ExternalSupportAuditEntry.fromJson(Map<String, dynamic> json) {
+    return ExternalSupportAuditEntry(
+      id: json['id']?.toString() ?? '',
+      accion: json['accion']?.toString() ?? '',
+      entidad: json['entidad']?.toString() ?? '',
+      detalle: json['detalle']?.toString() ?? '',
+      motivo: json['motivo']?.toString() ?? '',
+      actor: json['actor']?.toString() ?? '',
+      fechaIso: json['fechaIso']?.toString() ?? '',
+    );
+  }
 }

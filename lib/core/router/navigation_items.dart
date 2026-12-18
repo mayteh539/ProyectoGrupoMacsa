@@ -18,6 +18,8 @@ List<NavItem> navItemsFor(Usuario? user) {
   final puedeVerEquipos = user?.puedeVerEquipos ?? false;
   final puedeGestionarEmpleados = user?.puedeGestionarEmpleados ?? false;
   final puedeVerAuditoria = user?.puedeVerAuditoria ?? false;
+  final puedeGestionarSoporteExterno =
+      (user?.isAdmin ?? false) || (user?.isTecnico ?? false);
 
   return <NavItem>[
     (
@@ -60,6 +62,13 @@ List<NavItem> navItemsFor(Usuario? user) {
         icon: Icons.history_toggle_off_outlined,
         selected: Icons.history_toggle_off_rounded,
         label: 'Auditoría',
+      ),
+    if (puedeGestionarSoporteExterno)
+      (
+        branch: 7,
+        icon: Icons.support_agent_outlined,
+        selected: Icons.support_agent_rounded,
+        label: 'Soporte externo',
       ),
     (
       branch: 6,

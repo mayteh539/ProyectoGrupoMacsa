@@ -25,7 +25,7 @@ void main() {
       );
     });
 
-    test('administrador usa menu vertical y ve las siete secciones', () {
+    test('administrador usa menu vertical y ve todas las secciones', () {
       final user = _usuario('ADMIN_IT');
       final items = navItemsFor(user);
 
@@ -37,12 +37,22 @@ void main() {
         'Equipos',
         'Empleados',
         'Auditoría',
+        'Soporte externo',
         'Perfil',
       ]);
-      expect(items.map((item) => item.branch).toList(), [0, 1, 2, 3, 4, 5, 6]);
+      expect(items.map((item) => item.branch).toList(), [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        6,
+      ]);
     });
 
-    test('tecnico usa barra inferior y solo ve tickets, equipos y perfil', () {
+    test('tecnico ve tickets, equipos, soporte externo y perfil', () {
       final user = _usuario('TECNICO_IT');
       final items = navItemsFor(user);
 
@@ -50,9 +60,10 @@ void main() {
       expect(items.map((item) => item.label).toList(), [
         'Tickets',
         'Equipos',
+        'Soporte externo',
         'Perfil',
       ]);
-      expect(items.map((item) => item.branch).toList(), [0, 3, 6]);
+      expect(items.map((item) => item.branch).toList(), [0, 3, 7, 6]);
     });
 
     test('usuario usa barra inferior y solo ve tickets y perfil', () {

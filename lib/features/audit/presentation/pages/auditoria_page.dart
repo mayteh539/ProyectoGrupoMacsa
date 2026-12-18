@@ -37,12 +37,14 @@ class _AuditoriaPageState extends ConsumerState<AuditoriaPage> {
     'Encuesta',
     'Sesion',
     'Reporte',
+    'Soporte externo',
   ];
 
   static const _acciones = <String>[
     'ELIMINAR',
     'CREAR',
     'ACTUALIZAR',
+    'CERRAR',
     'ASIGNAR',
     'CAMBIAR_ESTADO',
     'CAMBIAR_ROL',
@@ -64,6 +66,7 @@ class _AuditoriaPageState extends ConsumerState<AuditoriaPage> {
     'TECNICO_IT',
     'SOLICITANTE',
     'AUDITOR',
+    'Local',
   ];
 
   final _searchController = TextEditingController();
@@ -1276,6 +1279,7 @@ _EstadoEvento _estadoDe(AuditoriaEvento evento) {
   if (evento.esEliminacion) return _EstadoEvento.eliminacion;
   return switch (evento.accion) {
     'CREAR' ||
+    'CERRAR' ||
     'ASIGNAR' ||
     'INICIAR_SESION' ||
     'CERRAR_SESION' ||
@@ -1307,6 +1311,7 @@ IconData _iconoEvento(AuditoriaEvento evento) {
   return switch (evento.accion) {
     'ELIMINAR' => Icons.delete_outline_rounded,
     'CREAR' => Icons.add_circle_outline_rounded,
+    'CERRAR' => Icons.lock_outline_rounded,
     'ASIGNAR' => Icons.assignment_ind_outlined,
     'CAMBIAR_ESTADO' => Icons.sync_alt_rounded,
     'CAMBIAR_ROL' => Icons.manage_accounts_outlined,

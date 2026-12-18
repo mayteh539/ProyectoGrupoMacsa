@@ -15,6 +15,7 @@ class AuditoriaEvento {
     required this.resumenDatos,
     required this.fechaEvento,
     this.idUsuarioActor,
+    this.referenciaLabel,
   });
 
   final int idAuditoria;
@@ -27,6 +28,10 @@ class AuditoriaEvento {
   final String rolActorLabel;
   final String resumenDatos;
   final String fechaEvento;
+
+  /// Etiqueta legible para eventos que no apuntan a un registro numérico del
+  /// backend (por ejemplo, altas y cierres de soporte externo en local).
+  final String? referenciaLabel;
 
   bool get esEliminacion => accion == 'ELIMINAR';
 
@@ -43,6 +48,8 @@ class AuditoriaEvento {
 
   /// Las exportaciones son de un listado, no de un registro concreto.
   String get referencia {
+    final etiqueta = referenciaLabel?.trim() ?? '';
+    if (etiqueta.isNotEmpty) return etiqueta;
     if (esExportacionEmpleados) return 'Listado de empleados';
     if (esExportacionReportes) return 'Informe de tickets';
     return 'Registro #$registroId';
@@ -72,6 +79,7 @@ class AuditoriaEvento {
       'ELIMINAR' => 'Eliminación',
       'CREAR' => 'Alta',
       'ACTUALIZAR' => 'Edición',
+      'CERRAR' => 'Cierre',
       'ASIGNAR' => 'Asignación',
       'CAMBIAR_ESTADO' => 'Cambio de estado',
       'CAMBIAR_ROL' => 'Cambio de rol',

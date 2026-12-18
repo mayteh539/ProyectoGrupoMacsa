@@ -561,6 +561,13 @@ class _KpiGrid extends StatelessWidget {
         color: AppTheme.primary,
       ),
       _KpiData(
+        label: 'Tiempo externo (proveedores)',
+        value: formatDuracion(kpis.promedioMinutosExterno),
+        caption: '${kpis.muestrasExternas} caso(s) con fecha de retorno',
+        icon: Icons.support_agent_outlined,
+        color: AppTheme.accentTeal,
+      ),
+      _KpiData(
         label: 'Tasa de resolución',
         value: '${kpis.tasaResolucion.toStringAsFixed(1)}%',
         caption: '${kpis.resueltos} de ${kpis.total} tickets',

@@ -1,4 +1,5 @@
 import '../../../../core/utils/honduras_time.dart';
+import '../../../external_support/domain/entities/external_support_models.dart';
 import '../../../tickets/domain/entities/ticket.dart';
 
 /// Periodos rapidos del centro de mando. A diferencia de Reportes, no se usan
@@ -90,6 +91,8 @@ class DashboardKpis {
     required this.criticosActivos,
     required this.resueltos,
     required this.total,
+    this.promedioMinutosExterno,
+    this.muestrasExternas = 0,
   });
 
   final int pendientes;
@@ -100,6 +103,10 @@ class DashboardKpis {
   final int criticosActivos;
   final int resueltos;
   final int total;
+
+  /// Tiempo externo de escalaciones con retorno registrado.
+  final double? promedioMinutosExterno;
+  final int muestrasExternas;
 }
 
 class DashboardTrendPoint {
@@ -205,6 +212,7 @@ class DashboardSnapshot {
     required DashboardPeriod period,
     int? idDepartamento,
     String? departamentoNombre,
+    List<ExternalEscalation> escalaciones = const [],
   }) {
     final sinRango = desde == null || hasta == null || period.esEnVivo;
     final enRango = sinRango
@@ -233,6 +241,24 @@ class DashboardSnapshot {
         .map(_minutosPrimeraRespuesta)
         .whereType<double>()
         .toList();
+    final idsVisibles = scoped.map((ticket) => ticket.idTicket).toSet();
+    final escalacionesVisibles = escalaciones.where((escalacion) {
+      if (!idsVisibles.contains(escalacion.idTicket)) return false;
+      if (sinRango) return true;
+      final fecha = _parseHonduras(escalacion.fechaEscalacionIso);
+      if (fecha == null) return false;
+      return !fecha.isBefore(desde) && !fecha.isAfter(hasta);
+    }).toList();
+    final minutosExternos = escalacionesVisibles
+        .where((escalacion) => escalacion.fechaRetornoIso != null)
+        .map(
+          (escalacion) => _minutesBetween(
+            escalacion.fechaEscalacionIso,
+            escalacion.fechaRetornoIso,
+          ),
+        )
+        .whereType<double>()
+        .toList();
     final criticos = activos.where(_esCritico).toList();
     criticos.sort((a, b) {
       final prioridad = _prioridadPeso(
@@ -259,6 +285,8 @@ class DashboardSnapshot {
             .length,
         promedioResolucionMinutos: _average(minutosResolucion),
         promedioPrimeraRespuestaMinutos: _average(minutosPrimeraRespuesta),
+        promedioMinutosExterno: _average(minutosExternos),
+        muestrasExternas: minutosExternos.length,
         tasaResolucion: scoped.isEmpty
             ? 0
             : resueltos.length * 100 / scoped.length,

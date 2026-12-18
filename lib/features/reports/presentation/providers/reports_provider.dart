@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/core_providers.dart';
+import '../../../external_support/presentation/providers/external_support_provider.dart';
 import '../../../tickets/domain/entities/ticket.dart';
 import '../../data/datasources/reports_remote_datasource.dart';
 import '../../data/repositories/reports_repository_impl.dart';
@@ -64,6 +65,8 @@ final dashboardSnapshotProvider = Provider<AsyncValue<DashboardSnapshot>>((
   ref,
 ) {
   final filter = ref.watch(dashboardFilterProvider);
+  final escalaciones =
+      ref.watch(externalSupportProvider).value?.escalations ?? const [];
   return ref.watch(dashboardTicketsProvider).whenData((tickets) {
     final ahora = DateTime.now();
     final desde = filter.period.startOfOrNull(ahora);
@@ -74,6 +77,7 @@ final dashboardSnapshotProvider = Provider<AsyncValue<DashboardSnapshot>>((
       period: filter.period,
       idDepartamento: filter.idDepartamento,
       departamentoNombre: filter.departamentoNombre,
+      escalaciones: escalaciones,
     );
   });
 });
@@ -174,5 +178,7 @@ final reportTicketsProvider = FutureProvider<List<Ticket>>((ref) {
 /// Datos unicos para la vista previa y para los archivos exportados.
 final reportSnapshotProvider = FutureProvider<ReportSnapshot>((ref) async {
   final tickets = await ref.watch(reportTicketsProvider.future);
-  return ReportSnapshot.fromTickets(tickets);
+  final escalaciones =
+      ref.watch(externalSupportProvider).value?.escalations ?? const [];
+  return ReportSnapshot.fromTickets(tickets, escalaciones: escalaciones);
 });

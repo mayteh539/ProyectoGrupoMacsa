@@ -1362,6 +1362,14 @@ class _ResolutionMetricsPanel extends StatelessWidget {
               icon: Icons.timer_outlined,
               color: AppTheme.primary,
             ),
+            _MetricTile(
+              label: 'Tiempo promedio externo',
+              value: formatDuracion(resumen.promedioMinutosExterno),
+              detail:
+                  '${resumen.muestrasExternas} caso(s) con escalación y retorno · Tiempo del proveedor',
+              icon: Icons.support_agent_outlined,
+              color: AppTheme.accentTeal,
+            ),
           ],
         ),
         const SizedBox(height: 16),
@@ -1372,6 +1380,13 @@ class _ResolutionMetricsPanel extends StatelessWidget {
         const _SubsectionTitle('Por categoría'),
         const SizedBox(height: 8),
         _CategoryResolutionBars(items: snapshot.tiemposResolucion),
+        const SizedBox(height: 16),
+        const _SubsectionTitle('Tiempo externo por proveedor / sistema'),
+        const SizedBox(height: 8),
+        _CategoryResolutionBars(
+          items: snapshot.tiemposExternos,
+          unidad: 'caso(s)',
+        ),
       ],
     );
   }
@@ -1575,9 +1590,13 @@ class _PriorityResolutionBars extends StatelessWidget {
 }
 
 class _CategoryResolutionBars extends StatelessWidget {
-  const _CategoryResolutionBars({required this.items});
+  const _CategoryResolutionBars({
+    required this.items,
+    this.unidad = 'ticket(s)',
+  });
 
   final List<TimeMetric> items;
+  final String unidad;
 
   @override
   Widget build(BuildContext context) {
@@ -1606,7 +1625,7 @@ class _CategoryResolutionBars extends StatelessWidget {
                   color: AppTheme.chartBar,
                 );
                 final right = Text(
-                  '$valueLabel · ${item.muestras} ticket(s)',
+                  '$valueLabel · ${item.muestras} $unidad',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 11, color: AppTheme.inkMuted),

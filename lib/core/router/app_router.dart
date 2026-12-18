@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/assets/presentation/pages/assets_page.dart';
+import '../../features/external_support/presentation/pages/external_support_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/profile_page.dart';
 import '../../features/audit/presentation/pages/auditoria_page.dart';
@@ -62,6 +63,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '/tickets';
       }
       if (location == '/auditoria' && !(user?.puedeVerAuditoria ?? false)) {
+        return '/tickets';
+      }
+      if (location == '/soporte-externo' &&
+          !(user?.isAdmin ?? false) &&
+          !(user?.isTecnico ?? false)) {
         return '/tickets';
       }
       if (location == '/tickets/nuevo' && !(user?.puedeCrearTicket ?? false)) {
@@ -160,6 +166,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/perfil',
                 builder: (context, state) => const ProfilePage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/soporte-externo',
+                builder: (context, state) => const ExternalSupportPage(),
               ),
             ],
           ),
