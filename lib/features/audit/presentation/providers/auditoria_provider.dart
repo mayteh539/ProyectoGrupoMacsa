@@ -54,10 +54,8 @@ class AuditoriaNotifier extends AsyncNotifier<PagedResult<AuditoriaEvento>> {
     }
 
     if (page != 1) return backend!;
-    final locales = await ref
-        .read(externalSupportAuditStoreProvider)
-        .load()
-        .then(
+    // El proveedor ya decide entre API/SQL Server y el respaldo local.
+    final locales = await ref.read(externalSupportAuditProvider.future).then(
           (items) => items.where((item) => _cumpleFiltros(item, _filtros)).toList(),
         );
 

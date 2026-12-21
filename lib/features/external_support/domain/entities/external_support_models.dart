@@ -1,5 +1,20 @@
 ﻿import 'dart:convert';
 
+enum ExternalProviderStatus {
+  activo('Activo'),
+  inactivo('Inactivo');
+
+  const ExternalProviderStatus(this.label);
+  final String label;
+
+  static ExternalProviderStatus fromName(String? value) {
+    for (final item in values) {
+      if (item.name == value || item.label == value) return item;
+    }
+    return ExternalProviderStatus.activo;
+  }
+}
+
 enum ExternalEscalationStatus {
   escalado('Escalado'),
   enRevisionExterna('En revisión externa'),
@@ -27,6 +42,9 @@ class ExternalProviderSystem {
     this.correo = '',
     this.horarioUtc6 = '',
     required this.fechaRegistro,
+    this.estado = ExternalProviderStatus.activo,
+    this.fechaBajaIso,
+    this.motivoBaja = '',
   });
 
   final String id;
@@ -37,6 +55,11 @@ class ExternalProviderSystem {
   final String correo;
   final String horarioUtc6;
   final String fechaRegistro;
+  final ExternalProviderStatus estado;
+  final String? fechaBajaIso;
+  final String motivoBaja;
+
+  bool get activo => estado == ExternalProviderStatus.activo;
 
   ExternalProviderSystem copyWith({
     String? nombreSistema,
@@ -45,6 +68,10 @@ class ExternalProviderSystem {
     String? telefono,
     String? correo,
     String? horarioUtc6,
+    ExternalProviderStatus? estado,
+    String? fechaBajaIso,
+    String? motivoBaja,
+    bool clearFechaBaja = false,
   }) {
     return ExternalProviderSystem(
       id: id,
@@ -55,6 +82,10 @@ class ExternalProviderSystem {
       correo: correo ?? this.correo,
       horarioUtc6: horarioUtc6 ?? this.horarioUtc6,
       fechaRegistro: fechaRegistro,
+      estado: estado ?? this.estado,
+      fechaBajaIso:
+          clearFechaBaja ? null : (fechaBajaIso ?? this.fechaBajaIso),
+      motivoBaja: motivoBaja ?? this.motivoBaja,
     );
   }
 
@@ -67,9 +98,14 @@ class ExternalProviderSystem {
         'correo': correo,
         'horarioUtc6': horarioUtc6,
         'fechaRegistro': fechaRegistro,
+        'estado': estado.name,
+        'fechaBajaIso': fechaBajaIso,
+        'motivoBaja': motivoBaja,
       };
 
   factory ExternalProviderSystem.fromJson(Map<String, dynamic> json) {
+    final estadoRemoto = json['estado']?.toString();
+    final activoRemoto = json['activo'];
     return ExternalProviderSystem(
       id: json['id']?.toString() ?? '',
       nombreSistema: json['nombreSistema']?.toString() ?? '',
@@ -79,6 +115,13 @@ class ExternalProviderSystem {
       correo: json['correo']?.toString() ?? '',
       horarioUtc6: json['horarioUtc6']?.toString() ?? '',
       fechaRegistro: json['fechaRegistro']?.toString() ?? '',
+      estado: estadoRemoto != null
+          ? ExternalProviderStatus.fromName(estadoRemoto)
+          : (activoRemoto == false
+              ? ExternalProviderStatus.inactivo
+              : ExternalProviderStatus.activo),
+      fechaBajaIso: json['fechaBajaIso']?.toString(),
+      motivoBaja: json['motivoBaja']?.toString() ?? '',
     );
   }
 }
@@ -254,22 +297,57 @@ class ExternalSupportStoreData {
       };
 
   factory ExternalSupportStoreData.fromJson(Map<String, dynamic> json) {
-    final providersRaw = json['providers'];
-    final escalationsRaw = json['escalations'];
     return ExternalSupportStoreData(
-      providers: providersRaw is List
-          ? providersRaw
-              .whereType<Map>()
-              .map((p) =>
-                  ExternalProviderSystem.fromJson(Map<String, dynamic>.from(p)))
-              .toList()
-          : const [],
-      escalations: escalationsRaw is List
-          ? escalationsRaw
-              .whereType<Map>()
-              .map((e) => ExternalEscalation.fromJson(Map<String, dynamic>.from(e)))
-              .toList()
-          : const [],
+      providers: _items(json['providers'])
+          .map((p) => ExternalProviderSystem.fromJson(p))
+          .toList(),
+      escalations: _items(json['escalations'])
+          .map((e) => ExternalEscalation.fromJson(e))
+          .toList(),
+    );
+  }
+
+  static List<Map<String, dynamic>> _items(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
+  static Map<String, dynamic> _map(dynamic raw) {
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    if (raw is String && raw.trim().isNotEmpty) {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    }
+    return <String, dynamic>{};
+  }
+
+  /// Decodifica la respuesta de la API/SQL Server. Acepta el sobre `data` y
+  /// tanto claves canonicales (`providers`, `escalations`) como alias en
+  /// español, para no acoplar la app a un nombre concreto del backend.
+  static ExternalSupportStoreData fromApiPayload(dynamic raw) {
+    final root = _map(raw);
+    final payload = _map(
+      root['data'] ??
+          root['soporteExterno'] ??
+          root['soporte_externo'] ??
+          root,
+    );
+    final providers = payload['providers'] ??
+        payload['proveedores'] ??
+        payload['proveedoresSistemas'] ??
+        payload['sistemas'] ??
+        const [];
+    final escalations = payload['escalations'] ?? payload['escalaciones'] ?? const [];
+    return ExternalSupportStoreData(
+      providers: _items(providers)
+          .map((p) => ExternalProviderSystem.fromJson(p))
+          .toList(),
+      escalations: _items(escalations)
+          .map((e) => ExternalEscalation.fromJson(e))
+          .toList(),
     );
   }
 
@@ -320,7 +398,33 @@ class ExternalSupportAuditEntry {
       detalle: json['detalle']?.toString() ?? '',
       motivo: json['motivo']?.toString() ?? '',
       actor: json['actor']?.toString() ?? '',
-      fechaIso: json['fechaIso']?.toString() ?? '',
+      fechaIso: json['fechaIso']?.toString() ??
+          json['fecha']?.toString() ??
+          json['fechaEvento']?.toString() ??
+          '',
     );
+  }
+
+  /// Lista devuelta por la API/SQL Server o por el respaldo local.
+  static List<ExternalSupportAuditEntry> decodeList(dynamic raw) {
+    final decoded = raw is String && raw.trim().isNotEmpty
+        ? jsonDecode(raw)
+        : raw;
+    Object? items = decoded;
+    if (decoded is Map) {
+      final root = Map<String, dynamic>.from(decoded);
+      items = root['data'] ?? root['items'] ?? root['bitacora'] ?? root['bitácora'];
+    }
+    if (items is! List) return const [];
+    final entries = items
+        .whereType<Map>()
+        .map(
+          (item) => ExternalSupportAuditEntry.fromJson(
+            Map<String, dynamic>.from(item),
+          ),
+        )
+        .toList();
+    entries.sort((a, b) => b.fechaIso.compareTo(a.fechaIso));
+    return entries;
   }
 }

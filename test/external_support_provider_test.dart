@@ -1,6 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:macsa_tickets_app/core/network/api_client.dart';
+import 'package:macsa_tickets_app/core/network/api_exception.dart';
+import 'package:macsa_tickets_app/features/external_support/data/datasources/external_support_remote_datasource.dart';
 import 'package:macsa_tickets_app/features/external_support/data/external_support_local_store.dart';
+import 'package:macsa_tickets_app/features/external_support/data/repositories/external_support_remote_repository.dart';
 import 'package:macsa_tickets_app/features/external_support/domain/entities/external_support_models.dart';
 import 'package:macsa_tickets_app/features/external_support/presentation/providers/external_support_provider.dart';
 
@@ -25,6 +30,29 @@ class _MemoryAuditStore extends ExternalSupportAuditStore {
   Future<void> append(ExternalSupportAuditEntry entry) async {
     entries.insert(0, entry);
   }
+}
+
+class _FailingRemoteRepository extends ExternalSupportRemoteRepository {
+  _FailingRemoteRepository()
+      : super(
+          ExternalSupportRemoteDataSource(ApiClient(Dio())),
+        );
+
+  @override
+  Future<ExternalSupportStoreData> load() async =>
+      throw const ApiException('Sin conexión con la API');
+
+  @override
+  Future<void> save(ExternalSupportStoreData store) async =>
+      throw const ApiException('Sin conexión con la API');
+
+  @override
+  Future<List<ExternalSupportAuditEntry>> loadAudit() async =>
+      throw const ApiException('Sin conexión con la API');
+
+  @override
+  Future<void> appendAudit(ExternalSupportAuditEntry entry) async =>
+      throw const ApiException('Sin conexión con la API');
 }
 
 void main() {
@@ -110,6 +138,89 @@ void main() {
         ],
       );
       expect(audit.entries.every((entry) => entry.fechaIso.endsWith('Z')), isFalse);
+    });
+
+    test('la baja lógica registra fecha, motivo y evento de auditoría', () async {
+      final local = _MemoryLocalStore();
+      final audit = _MemoryAuditStore();
+      final container = ProviderContainer(
+        overrides: [
+          externalSupportLocalStoreProvider.overrideWithValue(local),
+          externalSupportAuditStoreProvider.overrideWithValue(audit),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(externalSupportProvider.future);
+      final notifier = container.read(externalSupportProvider.notifier);
+      await notifier.addProvider(
+        nombreSistema: 'CRM',
+        proveedor: 'Proveedor Épsilon',
+        motivo: 'Alta inicial',
+      );
+      final id = container
+          .read(externalSupportProvider)
+          .value!
+          .providers
+          .single
+          .id;
+
+      await notifier.deactivateProvider(
+        id: id,
+        motivo: 'Cambio de contrato',
+      );
+
+      final data = container.read(externalSupportProvider).value!;
+      final dadoDeBaja = data.providers.single;
+      expect(dadoDeBaja.estado, ExternalProviderStatus.inactivo);
+      expect(dadoDeBaja.activo, isFalse);
+      expect(dadoDeBaja.fechaBajaIso, isNotNull);
+      expect(dadoDeBaja.fechaBajaIso, isNot(endsWith('Z')));
+      expect(dadoDeBaja.motivoBaja, 'Cambio de contrato');
+
+      expect(local.data.providers.single.estado, ExternalProviderStatus.inactivo);
+      expect(local.data.providers.single.motivoBaja, 'Cambio de contrato');
+      expect(audit.entries.first.accion, 'BAJA');
+      expect(audit.entries.first.motivo, 'Cambio de contrato');
+      expect(audit.entries.first.detalle, contains('CRM'));
+    });
+
+    test('sin conexión con la API se usa el respaldo local', () async {
+      final local = _MemoryLocalStore();
+      local.data = ExternalSupportStoreData(
+        providers: [
+          ExternalProviderSystem(
+            id: 'prov_local',
+            nombreSistema: 'ERP local',
+            proveedor: 'Proveedor local',
+            fechaRegistro: '2026-12-18T09:00:00.000',
+          ),
+        ],
+      );
+      final audit = _MemoryAuditStore();
+      final container = ProviderContainer(
+        overrides: [
+          externalSupportLocalStoreProvider.overrideWithValue(local),
+          externalSupportAuditStoreProvider.overrideWithValue(audit),
+          externalSupportRemoteRepositoryProvider.overrideWithValue(
+            _FailingRemoteRepository(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final data = await container.read(externalSupportProvider.future);
+      expect(data.providers.single.nombreSistema, 'ERP local');
+
+      await container.read(externalSupportProvider.notifier).addProvider(
+            nombreSistema: 'CRM local',
+            proveedor: 'Proveedor local',
+            motivo: 'Alta sin conexión',
+          );
+
+      expect(local.data.providers, hasLength(2));
+      expect(local.data.providers.first.nombreSistema, 'CRM local');
+      expect(audit.entries.first.motivo, 'Alta sin conexión');
     });
   });
 }

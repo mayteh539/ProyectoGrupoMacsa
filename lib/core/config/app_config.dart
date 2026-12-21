@@ -43,4 +43,14 @@ class AppConfig {
 
   static const Duration connectTimeout = Duration(seconds: 20);
   static const Duration receiveTimeout = Duration(seconds: 30);
+
+  /// Persistencia remota de soporte externo (API/SQL Server).
+  ///
+  /// Se mantiene desactivada mientras el backend no exponga los endpoints;
+  /// para habilitarla al compilar/ejecutar:
+  /// `--dart-define=EXTERNAL_SUPPORT_REMOTE=true`.
+  static const bool externalSupportRemoteEnabled = bool.fromEnvironment(
+    'EXTERNAL_SUPPORT_REMOTE',
+    defaultValue: false,
+  );
 }

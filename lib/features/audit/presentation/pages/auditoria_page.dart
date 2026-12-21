@@ -42,6 +42,7 @@ class _AuditoriaPageState extends ConsumerState<AuditoriaPage> {
 
   static const _acciones = <String>[
     'ELIMINAR',
+    'BAJA',
     'CREAR',
     'ACTUALIZAR',
     'CERRAR',
@@ -1276,7 +1277,9 @@ String _fechaCortaCorta(DateTime fecha) =>
 enum _EstadoEvento { exitoso, modificado, eliminacion }
 
 _EstadoEvento _estadoDe(AuditoriaEvento evento) {
-  if (evento.esEliminacion) return _EstadoEvento.eliminacion;
+  if (evento.esEliminacion || evento.accion == 'BAJA') {
+    return _EstadoEvento.eliminacion;
+  }
   return switch (evento.accion) {
     'CREAR' ||
     'CERRAR' ||
@@ -1310,6 +1313,7 @@ Color _colorEstado(AuditoriaEvento evento) =>
 IconData _iconoEvento(AuditoriaEvento evento) {
   return switch (evento.accion) {
     'ELIMINAR' => Icons.delete_outline_rounded,
+    'BAJA' => Icons.block_outlined,
     'CREAR' => Icons.add_circle_outline_rounded,
     'CERRAR' => Icons.lock_outline_rounded,
     'ASIGNAR' => Icons.assignment_ind_outlined,

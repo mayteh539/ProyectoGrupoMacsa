@@ -1,8 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/app_config.dart';
+import '../../../../core/providers/core_providers.dart';
 import '../../../../core/utils/honduras_time.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../data/datasources/external_support_remote_datasource.dart';
 import '../../data/external_support_local_store.dart';
+import '../../data/repositories/external_support_remote_repository.dart';
 import '../../domain/entities/external_support_models.dart';
 
 final externalSupportLocalStoreProvider = Provider<ExternalSupportLocalStore>(
@@ -13,6 +17,16 @@ final externalSupportAuditStoreProvider = Provider<ExternalSupportAuditStore>(
   (ref) => ExternalSupportAuditStore(),
 );
 
+/// Repositorio API/SQL Server. Queda nulo mientras el backend no exponga los
+/// endpoints; en ese caso la app trabaja solo con el respaldo local.
+final externalSupportRemoteRepositoryProvider =
+    Provider<ExternalSupportRemoteRepository?>((ref) {
+  if (!AppConfig.externalSupportRemoteEnabled) return null;
+  return ExternalSupportRemoteRepository(
+    ExternalSupportRemoteDataSource(ref.watch(apiClientProvider)),
+  );
+});
+
 final externalSupportProvider =
     AsyncNotifierProvider<ExternalSupportNotifier, ExternalSupportStoreData>(
       ExternalSupportNotifier.new,
@@ -20,14 +34,34 @@ final externalSupportProvider =
 
 final externalSupportAuditProvider =
     FutureProvider<List<ExternalSupportAuditEntry>>((ref) async {
-      final store = ref.watch(externalSupportAuditStoreProvider);
-      return store.load();
+      final remote = ref.watch(externalSupportRemoteRepositoryProvider);
+      if (remote != null) {
+        try {
+          return await remote.loadAudit();
+        } catch (_) {
+          // Sin conexión: se usa únicamente el respaldo local.
+        }
+      }
+      return ref.read(externalSupportAuditStoreProvider).load();
     });
 
 class ExternalSupportNotifier extends AsyncNotifier<ExternalSupportStoreData> {
   @override
   Future<ExternalSupportStoreData> build() async {
-    return ref.read(externalSupportLocalStoreProvider).load();
+    final local = ref.read(externalSupportLocalStoreProvider);
+    final remote = ref.read(externalSupportRemoteRepositoryProvider);
+    if (remote != null) {
+      try {
+        final remoto = await remote.load();
+        // Se conserva como caché para que el respaldo local no quede obsoleto
+        // si más adelante falla la conexión.
+        await local.save(remoto);
+        return remoto;
+      } catch (_) {
+        // Sin conexión: el respaldo local pasa a ser la fuente de datos.
+      }
+    }
+    return local.load();
   }
 
   String get _actor {
@@ -58,6 +92,16 @@ class ExternalSupportNotifier extends AsyncNotifier<ExternalSupportStoreData> {
 
   Future<void> _persist(ExternalSupportStoreData next) async {
     state = AsyncData(next);
+    final remote = ref.read(externalSupportRemoteRepositoryProvider);
+    if (remote != null) {
+      try {
+        await remote.save(next);
+        await ref.read(externalSupportLocalStoreProvider).save(next);
+        return;
+      } catch (_) {
+        // Sin conexión: se guarda solo en el respaldo local.
+      }
+    }
     await ref.read(externalSupportLocalStoreProvider).save(next);
   }
 
@@ -76,6 +120,16 @@ class ExternalSupportNotifier extends AsyncNotifier<ExternalSupportStoreData> {
       actor: _actor,
       fechaIso: _nowIso(),
     );
+    final remote = ref.read(externalSupportRemoteRepositoryProvider);
+    if (remote != null) {
+      try {
+        await remote.appendAudit(entry);
+        ref.invalidate(externalSupportAuditProvider);
+        return;
+      } catch (_) {
+        // Sin conexión: la entrada queda en la bitácora local.
+      }
+    }
     await ref.read(externalSupportAuditStoreProvider).append(entry);
     ref.invalidate(externalSupportAuditProvider);
   }
@@ -148,6 +202,38 @@ class ExternalSupportNotifier extends AsyncNotifier<ExternalSupportStoreData> {
       entidad: 'PROVEEDOR',
       detalle:
           'Se actualizó sistema/proveedor "${nombreSistema.trim()}" (${proveedor.trim()}).',
+      motivo: motivo,
+    );
+  }
+
+  /// Baja lógica: el proveedor no se elimina del historial, solo cambia a
+  /// inactivo y conserva la fecha y el motivo que se envían a Auditoría.
+  Future<void> deactivateProvider({
+    required String id,
+    required String motivo,
+  }) async {
+    final current = state.value ?? const ExternalSupportStoreData();
+    ExternalProviderSystem? dadoDeBaja;
+    final fechaBaja = _nowIso();
+    final providers = current.providers.map((p) {
+      if (p.id != id || !p.activo) return p;
+      dadoDeBaja = p.copyWith(
+        estado: ExternalProviderStatus.inactivo,
+        fechaBajaIso: fechaBaja,
+        motivoBaja: motivo.trim(),
+      );
+      return dadoDeBaja!;
+    }).toList();
+
+    final proveedor = dadoDeBaja;
+    if (proveedor == null) return;
+
+    await _persist(current.copyWith(providers: providers));
+    await _audit(
+      accion: 'BAJA',
+      entidad: 'PROVEEDOR',
+      detalle:
+          'Se dio de baja al sistema/proveedor "${proveedor.nombreSistema}" (${proveedor.proveedor}).',
       motivo: motivo,
     );
   }

@@ -77,6 +77,7 @@ class AuditoriaEvento {
   static String accionLabel(String accion) {
     return switch (accion) {
       'ELIMINAR' => 'Eliminación',
+      'BAJA' => 'Baja',
       'CREAR' => 'Alta',
       'ACTUALIZAR' => 'Edición',
       'CERRAR' => 'Cierre',

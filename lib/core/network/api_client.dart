@@ -43,6 +43,15 @@ class ApiClient {
     }
   }
 
+  Future<dynamic> put(String path, {Object? data}) async {
+    try {
+      final response = await _dio.put<dynamic>(path, data: data);
+      return response.data;
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
   Future<dynamic> delete(String path) async {
     try {
       final response = await _dio.delete<dynamic>(path);

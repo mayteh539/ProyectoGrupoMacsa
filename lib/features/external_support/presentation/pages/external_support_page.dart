@@ -87,14 +87,13 @@ class _ExternalSupportPageState extends ConsumerState<ExternalSupportPage> {
               if (_tab == 0)
                 _ProvidersSection(
                   providers: data.providers,
-                  onAdd: () => _openProviderForm(context),
                   onEdit: (p) => _openProviderForm(context, existing: p),
+                  onDeactivate: (p) => _confirmProviderDeactivation(context, p),
                 )
               else if (_tab == 1)
                 _EscalationsSection(
                   escalations: data.escalations,
                   providers: data.providers,
-                  onAdd: () => _openEscalationForm(context, data.providers),
                   onEdit: (e) => _openEscalationForm(context, data.providers, existing: e),
                 )
               else
@@ -114,6 +113,8 @@ class _ExternalSupportPageState extends ConsumerState<ExternalSupportPage> {
                   await _openEscalationForm(context, data?.providers ?? const []);
                 }
               },
+              backgroundColor: AppTheme.petroleum,
+              foregroundColor: Colors.white,
               icon: const Icon(Icons.add_rounded),
               label: Text(_tab == 0 ? 'Nuevo proveedor' : 'Nueva escalación'),
             ),
@@ -279,6 +280,83 @@ class _ExternalSupportPageState extends ConsumerState<ExternalSupportPage> {
     }
   }
 
+  Future<void> _confirmProviderDeactivation(
+    BuildContext context,
+    ExternalProviderSystem provider,
+  ) async {
+    final motivoCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Dar de baja proveedor/sistema'),
+        content: SizedBox(
+          width: 420,
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${provider.nombreSistema} — ${provider.proveedor}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.ink,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'El registro se conserva en el historial y la baja queda en Auditoría.',
+                  style: TextStyle(fontSize: 12, color: AppTheme.inkMuted),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: motivoCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Motivo de la baja *',
+                    hintText: 'Ej. El proveedor dejó de dar soporte',
+                  ),
+                  maxLines: 2,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Indica el motivo (auditoría)'
+                      : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() != true) return;
+              Navigator.pop(ctx, true);
+            },
+            child: const Text('Confirmar baja'),
+          ),
+        ],
+      ),
+    );
+
+    if (ok != true || !mounted || !context.mounted) return;
+    try {
+      await ref.read(externalSupportProvider.notifier).deactivateProvider(
+            id: provider.id,
+            motivo: motivoCtrl.text,
+          );
+      if (!mounted || !context.mounted) return;
+      showAppSnackBar(context, 'Proveedor dado de baja.');
+    } catch (e) {
+      if (!mounted || !context.mounted) return;
+      showAppSnackBar(context, e.toString(), error: true);
+    }
+  }
+
   Future<void> _openEscalationForm(
     BuildContext context,
     List<ExternalProviderSystem> providers, {
@@ -342,201 +420,470 @@ class _Tabs extends StatelessWidget {
   }
 }
 
-class _ProvidersSection extends StatelessWidget {
-  const _ProvidersSection({required this.providers, required this.onAdd, required this.onEdit});
+class _ProvidersSection extends StatefulWidget {
+  const _ProvidersSection({
+    required this.providers,
+    required this.onEdit,
+    required this.onDeactivate,
+  });
+
   final List<ExternalProviderSystem> providers;
-  final VoidCallback onAdd;
   final ValueChanged<ExternalProviderSystem> onEdit;
+  final ValueChanged<ExternalProviderSystem> onDeactivate;
+
+  @override
+  State<_ProvidersSection> createState() => _ProvidersSectionState();
+}
+
+class _ProvidersSectionState extends State<_ProvidersSection> {
+  final _searchCtrl = TextEditingController();
+  String _estado = 'todos';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<ExternalProviderSystem> _filtrados() {
+    final texto = _searchCtrl.text.trim().toLowerCase();
+    return widget.providers.where((p) {
+      final cumpleEstado = _estado == 'todos' ||
+          (_estado == 'activo' && p.activo) ||
+          (_estado == 'inactivo' && !p.activo);
+      if (!cumpleEstado) return false;
+      if (texto.isEmpty) return true;
+      return [
+        p.nombreSistema,
+        p.proveedor,
+        p.contacto,
+        p.telefono,
+        p.correo,
+        p.horarioUtc6,
+      ].join(' ').toLowerCase().contains(texto);
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (providers.isEmpty) {
-      return _EmptyCard(
-        icon: Icons.dns_outlined,
-        title: 'Sin proveedores registrados',
-        message: 'Agrega sistemas/proveedores externos para vincular escalaciones de tickets.',
-        actionLabel: 'Nuevo proveedor',
-        onAction: onAdd,
-      );
-    }
+    final filtrados = _filtrados();
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final p in providers) ...[
-          _PanelCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primary.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.dns_outlined, color: AppTheme.primary, size: 20),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(p.nombreSistema,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.ink)),
-                          const SizedBox(height: 2),
-                          Text(p.proveedor,
-                              style: const TextStyle(fontSize: 12.5, color: AppTheme.inkMuted, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Editar',
-                      onPressed: () => onEdit(p),
-                      icon: const Icon(Icons.edit_outlined, color: AppTheme.primary),
-                    ),
-                  ],
+        _PanelCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _searchCtrl,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'Buscar sistema o proveedor',
+                  prefixIcon: Icon(Icons.search_rounded, size: 20),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _InfoChip(icon: Icons.person_outline, label: p.contacto.isEmpty ? 'Contacto: —' : p.contacto),
-                    _InfoChip(icon: Icons.phone_outlined, label: p.telefono.isEmpty ? 'Tel.: —' : p.telefono),
-                    _InfoChip(icon: Icons.email_outlined, label: p.correo.isEmpty ? 'Correo: —' : p.correo),
-                    _InfoChip(
-                      icon: Icons.schedule_outlined,
-                      label: p.horarioUtc6.isEmpty ? 'Horario: — (UTC-6)' : '${p.horarioUtc6} (UTC-6)',
-                    ),
-                  ],
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: _estado,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Estado del proveedor',
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 ),
-              ],
-            ),
+                items: const [
+                  DropdownMenuItem(value: 'todos', child: Text('Todos')),
+                  DropdownMenuItem(value: 'activo', child: Text('Activo')),
+                  DropdownMenuItem(value: 'inactivo', child: Text('Inactivo')),
+                ],
+                onChanged: (value) =>
+                    setState(() => _estado = value ?? 'todos'),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
-        ],
+        ),
+        const SizedBox(height: 10),
+        if (widget.providers.isEmpty)
+          const _EmptyCard(
+            icon: Icons.dns_outlined,
+            title: 'Sin proveedores registrados',
+            message:
+                'Agrega sistemas/proveedores externos para vincular escalaciones de tickets.',
+          )
+        else if (filtrados.isEmpty)
+          const _EmptyCard(
+            icon: Icons.search_off_outlined,
+            title: 'Sin resultados',
+            message: 'Ajusta la búsqueda o el filtro de estado.',
+          )
+        else
+          for (final p in filtrados) ...[
+            _PanelCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primary.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.dns_outlined,
+                            color: AppTheme.primary, size: 20),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              p.nombreSistema,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              p.proveedor,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppTheme.inkMuted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _ProviderStatusPill(estado: p.estado),
+                      _InfoChip(
+                        icon: Icons.person_outline,
+                        label: p.contacto.isEmpty ? 'Contacto: —' : p.contacto,
+                      ),
+                      _InfoChip(
+                        icon: Icons.phone_outlined,
+                        label: p.telefono.isEmpty ? 'Tel.: —' : p.telefono,
+                      ),
+                      _InfoChip(
+                        icon: Icons.email_outlined,
+                        label: p.correo.isEmpty ? 'Correo: —' : p.correo,
+                      ),
+                      _InfoChip(
+                        icon: Icons.schedule_outlined,
+                        label: p.horarioUtc6.isEmpty
+                            ? 'Horario: — (UTC-6)'
+                            : '${p.horarioUtc6} (UTC-6)',
+                      ),
+                    ],
+                  ),
+                  if (!p.activo && p.motivoBaja.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Motivo de baja: ${p.motivoBaja}',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppTheme.inkMuted,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => widget.onEdit(p),
+                        icon: const Icon(Icons.edit_outlined, size: 17),
+                        label: const Text('Editar'),
+                      ),
+                      if (p.activo)
+                        TextButton.icon(
+                          onPressed: () => widget.onDeactivate(p),
+                          icon: const Icon(Icons.block_outlined, size: 17),
+                          label: const Text('Dar de baja'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppTheme.danger,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
       ],
     );
   }
 }
 
-class _EscalationsSection extends StatelessWidget {
-  const _EscalationsSection({
-    required this.escalations,
-    required this.providers,
-    required this.onAdd,
-    required this.onEdit,
-  });
-  final List<ExternalEscalation> escalations;
-  final List<ExternalProviderSystem> providers;
-  final VoidCallback onAdd;
-  final ValueChanged<ExternalEscalation> onEdit;
+class _ProviderStatusPill extends StatelessWidget {
+  const _ProviderStatusPill({required this.estado});
+  final ExternalProviderStatus estado;
 
   @override
   Widget build(BuildContext context) {
-    if (escalations.isEmpty) {
-      return _EmptyCard(
-        icon: Icons.link_outlined,
-        title: 'Sin escalaciones registradas',
-        message: 'Vincula un ticket interno con un folio/caso externo del proveedor.',
-        actionLabel: 'Nueva escalación',
-        onAction: onAdd,
-      );
-    }
+    final activo = estado == ExternalProviderStatus.activo;
+    final color = activo ? const Color(0xFF15803D) : AppTheme.danger;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Text(
+        estado.label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+class _EscalationsSection extends StatefulWidget {
+  const _EscalationsSection({
+    required this.escalations,
+    required this.providers,
+    required this.onEdit,
+  });
+
+  final List<ExternalEscalation> escalations;
+  final List<ExternalProviderSystem> providers;
+  final ValueChanged<ExternalEscalation> onEdit;
+
+  @override
+  State<_EscalationsSection> createState() => _EscalationsSectionState();
+}
+
+class _EscalationsSectionState extends State<_EscalationsSection> {
+  final _searchCtrl = TextEditingController();
+  String _estado = 'todos';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<ExternalEscalation> _filtradas() {
+    final texto = _searchCtrl.text.trim().toLowerCase();
+    return widget.escalations.where((e) {
+      if (_estado != 'todos' && e.estado.name != _estado) return false;
+      if (texto.isEmpty) return true;
+      return [
+        e.folioTicket,
+        e.folioExterno,
+        e.nombreSistema,
+        e.proveedor,
+        ...e.notas.map((n) => n.texto),
+      ].join(' ').toLowerCase().contains(texto);
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtradas = _filtradas();
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final e in escalations) ...[
-          _PanelCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Flexible(
-                      fit: FlexFit.loose,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: _StatusPill(status: e.estado),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${e.folioTicket}  ·  Caso externo: ${e.folioExterno}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.ink),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${e.nombreSistema} — ${e.proveedor}',
-                            style: const TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Editar / seguimiento',
-                      onPressed: () => onEdit(e),
-                      icon: const Icon(Icons.edit_note_outlined, color: AppTheme.primary),
-                    ),
-                  ],
+        _PanelCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _searchCtrl,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'Buscar ticket, caso o proveedor',
+                  prefixIcon: Icon(Icons.search_rounded, size: 20),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _InfoChip(icon: Icons.outbound_outlined, label: 'Escalado: ${formatFecha(e.fechaEscalacionIso)}'),
-                    _InfoChip(
-                      icon: Icons.call_received_outlined,
-                      label: 'Retorno: ${e.fechaRetornoIso == null ? 'Pendiente' : formatFecha(e.fechaRetornoIso)}',
-                    ),
-                    _InfoChip(
-                      icon: Icons.timelapse_outlined,
-                      label: 'Tiempo externo: ${formatDuracion(e.minutosExternos)}',
-                    ),
-                  ],
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: _estado,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Estado de escalación',
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 ),
-                if (e.notas.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  const Divider(height: 1),
-                  const SizedBox(height: 8),
-                  const Text('Notas de seguimiento',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-                  const SizedBox(height: 6),
-                  for (final n in e.notas.take(3))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(Icons.sticky_note_2_outlined, size: 16, color: AppTheme.inkMuted),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              '${formatFecha(n.fechaHoraIso)} · ${n.autor}: ${n.texto}',
-                              style: const TextStyle(fontSize: 12, color: AppTheme.inkMuted, height: 1.3),
-                            ),
-                          ),
-                        ],
-                      ),
+                items: [
+                  const DropdownMenuItem(value: 'todos', child: Text('Todos')),
+                  for (final status in ExternalEscalationStatus.values)
+                    DropdownMenuItem(
+                      value: status.name,
+                      child: Text(status.label),
                     ),
-                  if (e.notas.length > 3)
-                    Text('(+${e.notas.length - 3} nota(s) más)',
-                        style: const TextStyle(fontSize: 11, color: AppTheme.inkMuted)),
                 ],
-              ],
-            ),
+                onChanged: (value) =>
+                    setState(() => _estado = value ?? 'todos'),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
-        ],
+        ),
+        const SizedBox(height: 10),
+        if (widget.escalations.isEmpty)
+          const _EmptyCard(
+            icon: Icons.link_outlined,
+            title: 'Sin escalaciones registradas',
+            message:
+                'Vincula un ticket interno con un folio/caso externo del proveedor.',
+          )
+        else if (filtradas.isEmpty)
+          const _EmptyCard(
+            icon: Icons.search_off_outlined,
+            title: 'Sin resultados',
+            message: 'Ajusta la búsqueda o el filtro de estado.',
+          )
+        else
+          for (final e in filtradas) ...[
+            _PanelCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Flexible(
+                        fit: FlexFit.loose,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: _StatusPill(status: e.estado),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${e.folioTicket}  ·  Caso externo: ${e.folioExterno}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${e.nombreSistema} — ${e.proveedor}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppTheme.inkMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Editar / seguimiento',
+                        onPressed: () => widget.onEdit(e),
+                        icon: const Icon(Icons.edit_note_outlined,
+                            color: AppTheme.primary),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _InfoChip(
+                        icon: Icons.outbound_outlined,
+                        label:
+                            'Escalado: ${formatFecha(e.fechaEscalacionIso)}',
+                      ),
+                      _InfoChip(
+                        icon: Icons.call_received_outlined,
+                        label:
+                            'Retorno: ${e.fechaRetornoIso == null ? 'Pendiente' : formatFecha(e.fechaRetornoIso)}',
+                      ),
+                      _InfoChip(
+                        icon: Icons.timelapse_outlined,
+                        label:
+                            'Tiempo externo: ${formatDuracion(e.minutosExternos)}',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Tiempo externo = escalación → retorno. El tiempo interno del ticket se calcula aparte.',
+                    style: TextStyle(fontSize: 10.5, color: AppTheme.inkMuted),
+                  ),
+                  if (e.notas.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    const Divider(height: 1),
+                    const SizedBox(height: 8),
+                    const Text('Notas de seguimiento',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.ink,
+                        )),
+                    const SizedBox(height: 6),
+                    for (final n in e.notas.take(3))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.sticky_note_2_outlined,
+                                size: 16, color: AppTheme.inkMuted),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '${formatFecha(n.fechaHoraIso)} · ${n.autor}: ${n.texto}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.inkMuted,
+                                  height: 1.3,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (e.notas.length > 3)
+                      Text('(+${e.notas.length - 3} nota(s) más)',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.inkMuted,
+                          )),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
       ],
     );
   }
@@ -693,12 +1040,10 @@ class _InfoChip extends StatelessWidget {
 }
 
 class _EmptyCard extends StatelessWidget {
-  const _EmptyCard({required this.icon, required this.title, required this.message, this.actionLabel, this.onAction});
+  const _EmptyCard({required this.icon, required this.title, required this.message});
   final IconData icon;
   final String title;
   final String message;
-  final String? actionLabel;
-  final VoidCallback? onAction;
   @override
   Widget build(BuildContext context) {
     return _PanelCard(
@@ -711,10 +1056,6 @@ class _EmptyCard extends StatelessWidget {
             Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.ink)),
             const SizedBox(height: 4),
             Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: AppTheme.inkMuted)),
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 12),
-              FilledButton.icon(onPressed: onAction, icon: const Icon(Icons.add_rounded), label: Text(actionLabel!)),
-            ],
           ],
         ),
       ),
