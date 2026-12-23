@@ -203,7 +203,25 @@ Future<ReportFile> buildPdfReport(
     logo = null;
   }
 
-  final document = pw.Document();
+  pw.Font? baseFont;
+  pw.Font? boldFont;
+  try {
+    baseFont = pw.Font.ttf(
+      await rootBundle.load('assets/fonts/Roboto-Regular.ttf'),
+    );
+    boldFont = pw.Font.ttf(
+      await rootBundle.load('assets/fonts/Roboto-Bold.ttf'),
+    );
+  } catch (_) {
+    baseFont = null;
+    boldFont = null;
+  }
+
+  final document = pw.Document(
+    theme: (baseFont != null && boldFont != null)
+        ? pw.ThemeData.withFont(base: baseFont, bold: boldFont)
+        : null,
+  );
   document.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4.landscape,

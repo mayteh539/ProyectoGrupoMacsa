@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/export/export_action.dart';
 import '../../../../core/models/upload_file.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/services/image_upload_validator.dart';
@@ -16,6 +17,7 @@ import '../../../auth/domain/entities/usuario.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../notifications/presentation/widgets/notifications_bell.dart';
 import '../../../survey/presentation/pages/survey_page.dart';
+import '../../data/services/ticket_export_document.dart';
 import '../../domain/entities/ticket.dart';
 import '../providers/tickets_provider.dart';
 import '../widgets/ticket_timeline.dart';
@@ -706,6 +708,16 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
     }
   }
 
+  Future<void> _openExportPanel(TicketDetail data, Usuario? user) async {
+    await showExportDialog(
+      context: context,
+      buildDocument: (_) async => buildTicketExportDocument(
+        detail: data,
+        generatedBy: user?.nombreCompleto,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final identifier = (widget.idTicket > 0)
@@ -724,19 +736,33 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
           tooltip: 'Volver',
           onPressed: _goBack,
         ),
-        title: Text(detail.value?.ticket.folio ?? widget.folio ?? 'Ticket'),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(detail.value?.ticket.folio ?? widget.folio ?? 'Ticket'),
+        ),
         actions: [
+          if (detail.value != null && !sinAcceso)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ExportMenuButton(
+                compact: MediaQuery.sizeOf(context).width < 720,
+                onPressed: () => _openExportPanel(detail.value!, user),
+              ),
+            ),
           AppHeaderActionButton(
             tooltip: 'Actualizar',
+            compact: MediaQuery.sizeOf(context).width < 720,
             onPressed: () {
               ref.invalidate(ticketDetailProvider(identifier));
               if (ticket != null && ticket.idTicket != identifier) {
                 ref.invalidate(ticketDetailProvider(ticket.idTicket));
               }
             },
-            icon: const Icon(Icons.refresh_rounded, size: 21),
+            icon: Icon(Icons.refresh_rounded,
+                size: MediaQuery.sizeOf(context).width < 720 ? 20 : 21),
           ),
-          const NotificationsBell(),
+          NotificationsBell(compact: MediaQuery.sizeOf(context).width < 720),
         ],
       ),
       body: sinAcceso

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/export/export_action.dart';
 import '../../../../core/models/ticket_catalog.dart';
 import '../../../../core/providers/catalogs_provider.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -13,6 +14,7 @@ import '../../../employees/domain/entities/empleado.dart';
 import '../../../employees/presentation/providers/empleados_provider.dart';
 import '../../../notifications/presentation/widgets/notifications_bell.dart';
 import '../../../tickets/presentation/widgets/system_activity_banner.dart';
+import '../../data/services/asset_export_document.dart';
 import '../../domain/entities/equipo.dart';
 import '../providers/assets_provider.dart';
 
@@ -114,6 +116,30 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
         ),
         title: const Text('Equipos'),
         actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ExportMenuButton(
+              compact: MediaQuery.sizeOf(context).width < 720,
+              onPressed: () async {
+                final equipos = ref.read(assetsProvider).value ?? const <Equipo>[];
+                final nombreDepto = departamentos.value
+                    ?.where((d) => d.idDepartamento == idDepartamento)
+                    .firstOrNull
+                    ?.nombreDepartamento;
+                await showExportDialog(
+                  context: context,
+                  buildDocument: (_) async => buildAssetsExportDocument(
+                    equipos: equipos,
+                    generatedBy: user?.nombreCompleto,
+                    department: nombreDepto,
+                    filtroResumen: _searchController.text.trim().isEmpty
+                        ? null
+                        : 'Búsqueda: ${_searchController.text.trim()}',
+                  ),
+                );
+              },
+            ),
+          ),
           if (!isAdmin)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),

@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/utils/honduras_time.dart';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/export/export_action.dart';
+import '../../../../core/export/export_models.dart';
 import '../../../../core/models/ticket_catalog.dart';
 import '../../../../core/providers/catalogs_provider.dart';
-import '../../../../core/services/report_downloader.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_widgets.dart';
@@ -20,7 +19,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../notifications/presentation/widgets/notifications_bell.dart';
 import '../../../tickets/domain/entities/ticket.dart';
 import '../../../tickets/presentation/providers/tickets_provider.dart';
-import '../../data/services/report_exporters.dart';
+import '../../data/services/report_export_document.dart';
 import '../../domain/entities/report_models.dart';
 import '../providers/reports_provider.dart';
 import '../widgets/failure_chart_widget.dart';
@@ -37,22 +36,11 @@ class ReportsPage extends ConsumerStatefulWidget {
 }
 
 class _ReportsPageState extends ConsumerState<ReportsPage> {
-  bool _exporting = false;
-
   Future<void> _refresh() async {
     ref.invalidate(reportTicketsProvider);
     ref.invalidate(departamentosProvider);
     ref.invalidate(techniciansProvider);
     await ref.read(reportTicketsProvider.future);
-  }
-
-  String _twoDigits(int value) => value.toString().padLeft(2, '0');
-
-  String _stamp() {
-    final now = HondurasTime.now();
-    return '${now.year}${_twoDigits(now.month)}${_twoDigits(now.day)}'
-        '_${_twoDigits(now.hour)}${_twoDigits(now.minute)}'
-        '${_twoDigits(now.second)}';
   }
 
   /// Resumen legible de los filtros para el encabezado y la auditoria.
@@ -88,7 +76,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         : partes.join(' · ');
   }
 
-  Future<void> _export(ReportFileType type) async {
+  Future<void> _openExportPanel() async {
     final snapshot = ref.read(reportSnapshotProvider).value;
     if (snapshot == null) {
       showAppSnackBar(
@@ -109,59 +97,42 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
       return;
     }
 
-    setState(() => _exporting = true);
-    try {
-      final filter = ref.read(reportFilterProvider);
-      final catalog = ref.read(ticketCatalogProvider).value;
-      final stamp = _stamp();
-      final filtros = _resumenFiltros(filter);
-      final ReportFile file = type == ReportFileType.excel
-          ? buildExcelReport(
-              snapshot,
-              filter,
-              stamp,
-              catalog: catalog,
-              generatedBy: user?.nombreCompleto,
-            )
-          : await buildPdfReport(
-              snapshot,
-              filter,
-              stamp,
-              catalog: catalog,
-              generatedBy: user?.nombreCompleto,
-            );
+    final filter = ref.read(reportFilterProvider);
+    final catalog = ref.read(ticketCatalogProvider).value;
+    final filtros = _resumenFiltros(filter);
 
-      final destino = await saveReportBytes(
-        file.bytes,
-        file.name,
-        mimeType: file.mimeType,
-      );
-
-      var avisoAuditoria = '';
+    Future<void> registrar(ExportAction action) async {
+      final formato = switch (action) {
+        ExportAction.xlsx => 'XLSX',
+        ExportAction.pdf => 'PDF',
+        ExportAction.print => 'IMPRESION',
+      };
       try {
         await ref
             .read(reportsRepositoryProvider)
             .registerExport(
-              formato: type == ReportFileType.excel ? 'XLSX' : 'PDF',
+              formato: formato,
               total: snapshot.tickets.length,
               filtros: filtros,
             );
       } catch (_) {
-        avisoAuditoria = ' (no se pudo registrar en auditoría)';
+        // La auditoría no bloquea la impresión ni la exportación.
       }
-
-      if (!mounted) return;
-      showAppSnackBar(context, '${file.name} · $destino$avisoAuditoria');
-    } catch (error) {
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        'No se pudo descargar el informe: $error',
-        error: true,
-      );
-    } finally {
-      if (mounted) setState(() => _exporting = false);
     }
+
+    await showExportDialog(
+      context: context,
+      buildDocument: (action) async {
+        await registrar(action);
+        return buildReportExportDocument(
+          snapshot: snapshot,
+          filter: filter,
+          catalog: catalog,
+          generatedBy: user?.nombreCompleto,
+          department: filter.departamentoNombre,
+        );
+      },
+    );
   }
 
   Future<void> _pickDate({required bool desde}) async {
@@ -280,57 +251,17 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
           ),
         ),
         actions: [
-          if (esMovil) ...[
-            AppHeaderActionButton(
-              tooltip: 'Exportar a Excel',
-              compact: true,
-              onPressed: _exporting
-                  ? null
-                  : () => _export(ReportFileType.excel),
-              icon: const Icon(Icons.table_view_rounded, size: 19),
+          Padding(
+            padding: EdgeInsets.only(right: esMovil ? 6 : 8),
+            child: ExportMenuButton(
+              compact: esMovil,
+              onPressed: _openExportPanel,
             ),
-            const SizedBox(width: 6),
-            AppHeaderActionButton(
-              tooltip: 'Exportar a PDF',
-              compact: true,
-              onPressed: _exporting ? null : () => _export(ReportFileType.pdf),
-              icon: const Icon(Icons.picture_as_pdf_rounded, size: 19),
-            ),
-            const SizedBox(width: 6),
-          ] else ...[
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilledButton.icon(
-                onPressed: _exporting
-                    ? null
-                    : () => _export(ReportFileType.excel),
-                icon: const Icon(Icons.table_view_rounded, size: 18),
-                label: const Text('Excel'),
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: OutlinedButton.icon(
-                onPressed: _exporting
-                    ? null
-                    : () => _export(ReportFileType.pdf),
-                icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
-                label: const Text('PDF'),
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                ),
-              ),
-            ),
-          ],
+          ),
           AppHeaderActionButton(
             tooltip: 'Actualizar',
             compact: esMovil,
-            onPressed: _exporting ? null : _refresh,
+            onPressed: _refresh,
             icon: Icon(Icons.refresh_rounded, size: esMovil ? 20 : 21),
           ),
           NotificationsBell(compact: esMovil),

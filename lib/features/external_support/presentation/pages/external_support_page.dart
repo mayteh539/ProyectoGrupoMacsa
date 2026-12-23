@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/export/export_action.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/honduras_time.dart';
 import '../../../../core/widgets/app_widgets.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../notifications/presentation/widgets/notifications_bell.dart';
 import '../../../tickets/domain/entities/ticket.dart';
 import '../../../tickets/presentation/providers/tickets_provider.dart';
+import '../../data/services/external_support_export_document.dart';
 import '../../domain/entities/external_support_models.dart';
 import '../providers/external_support_provider.dart';
 
@@ -58,6 +61,27 @@ class _ExternalSupportPageState extends ConsumerState<ExternalSupportPage> {
           child: Text('Soporte externo'),
         ),
         actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ExportMenuButton(
+              compact: compact,
+              onPressed: () async {
+                final data = ref.read(externalSupportProvider).value;
+                final audit = ref.read(externalSupportAuditProvider).value ??
+                    const <ExternalSupportAuditEntry>[];
+                final user = ref.read(authProvider).user;
+                await showExportDialog(
+                  context: context,
+                  buildDocument: (_) async => buildExternalSupportExportDocument(
+                    providers: data?.providers ?? const [],
+                    escalations: data?.escalations ?? const [],
+                    audit: audit,
+                    generatedBy: user?.nombreCompleto,
+                  ),
+                );
+              },
+            ),
+          ),
           AppHeaderActionButton(
             tooltip: 'Actualizar',
             compact: compact,
