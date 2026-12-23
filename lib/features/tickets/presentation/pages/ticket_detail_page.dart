@@ -17,6 +17,8 @@ import '../../../auth/domain/entities/usuario.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../notifications/presentation/widgets/notifications_bell.dart';
 import '../../../survey/presentation/pages/survey_page.dart';
+import '../../../external_support/presentation/widgets/ticket_external_support_section.dart';
+import '../../../warehouse/presentation/widgets/ticket_warehouse_section.dart';
 import '../../data/services/ticket_export_document.dart';
 import '../../domain/entities/ticket.dart';
 import '../providers/tickets_provider.dart';
@@ -410,7 +412,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(acepta ? 'Confirmar solución' : 'El problema persiste'),
+        title: Text(acepta ? 'Confirmar soluciÃ³n' : 'El problema persiste'),
         content: SizedBox(
           width: responsiveDialogWidth(dialogContext),
           child: Column(
@@ -433,7 +435,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                   maxLines: 4,
                   maxLength: 500,
                   decoration: const InputDecoration(
-                    labelText: '¿Que sigue fallando? *',
+                    labelText: 'Â¿Que sigue fallando? *',
                     alignLabelWithHint: true,
                   ),
                 ),
@@ -564,7 +566,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
         } else if (result.failure != null) {
           _offerGallery(ticket, result.failure!);
         } else {
-          _notify('No se tomó ninguna foto. La evidencia no se adjuntó.');
+          _notify('No se tomÃ³ ninguna foto. La evidencia no se adjuntÃ³.');
         }
         return;
       }
@@ -578,7 +580,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
       final imagen = await _photoPicker.pick(PhotoSource.camera);
       if (!mounted) return;
       if (imagen == null) {
-        _notify('No se tomó ninguna foto. La evidencia no se adjuntó.');
+        _notify('No se tomÃ³ ninguna foto. La evidencia no se adjuntÃ³.');
         return;
       }
       await _saveAttachment(ticket, imagen);
@@ -601,7 +603,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
       final imagen = await _photoPicker.pick(PhotoSource.gallery);
       if (!mounted) return;
       if (imagen == null) {
-        _notify('No se seleccionó ninguna imagen.');
+        _notify('No se seleccionÃ³ ninguna imagen.');
         return;
       }
       await _saveAttachment(ticket, imagen);
@@ -626,7 +628,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
       error: failure != PhotoFailure.cameraUnavailable,
       duration: const Duration(seconds: 8),
       action: SnackBarAction(
-        label: 'Usar galería',
+        label: 'Usar galerÃ­a',
         onPressed: () => _attachFromGallery(ticket),
       ),
     );
@@ -828,7 +830,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '¡Ticket resuelto por el técnico!',
+                    'Â¡Ticket resuelto por el tÃ©cnico!',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: AppTheme.resolved,
@@ -839,8 +841,8 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'El técnico ha solucionado el problema. Confirma si quedó bien '
-              'para cerrar definitivamente o reportar si continúa la falla.',
+              'El tÃ©cnico ha solucionado el problema. Confirma si quedÃ³ bien '
+              'para cerrar definitivamente o reportar si continÃºa la falla.',
               style: TextStyle(color: AppTheme.resolved, height: 1.4),
             ),
             const SizedBox(height: 12),
@@ -857,7 +859,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                       ? null
                       : () => _registerConformity(ticket, acepta: true),
                   icon: const Icon(Icons.verified_rounded),
-                  label: const Text('Confirmar solución'),
+                  label: const Text('Confirmar soluciÃ³n'),
                 ),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
@@ -931,7 +933,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                     ticket.comoOcurrio!.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Text(
-                    '¿Como ocurrio?',
+                    'Â¿Como ocurrio?',
                     style: theme.textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: colorScheme.onSurfaceVariant,
@@ -991,7 +993,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             children: [
               InfoRow(
                 label: 'Equipo',
-                value: '${ticket.codigoActivo} · ${ticket.nombreEquipo}',
+                value: '${ticket.codigoActivo} Â· ${ticket.nombreEquipo}',
                 icon: Icons.devices_other_rounded,
               ),
               InfoRow(
@@ -1015,7 +1017,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                 icon: Icons.badge_outlined,
               ),
               InfoRow(
-                label: 'Área / Centro de costo',
+                label: 'Ãrea / Centro de costo',
                 value: ticket.areaCentroCostoLabel,
                 icon: Icons.account_tree_outlined,
               ),
@@ -1023,7 +1025,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                 InfoRow(
                   label: 'Responsable del equipo',
                   value:
-                      '${ticket.empleadoEquipo} · ${ticket.areaCentroCostoEquipo ?? 'Sin centro de costo'}',
+                      '${ticket.empleadoEquipo} Â· ${ticket.areaCentroCostoEquipo ?? 'Sin centro de costo'}',
                   icon: Icons.inventory_2_outlined,
                 ),
               InfoRow(
@@ -1082,7 +1084,7 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
                   label: 'Conformidad',
                   value: ticket.conformidadAceptada
                       ? 'Aceptada por el solicitante'
-                      : 'Rechazada · el problema persiste',
+                      : 'Rechazada Â· el problema persiste',
                   icon: Icons.verified_outlined,
                 ),
               if (ticket.fechaConformidad != null)
@@ -1247,6 +1249,18 @@ class _TicketDetailPageState extends ConsumerState<TicketDetailPage> {
             ),
           ),
         ],
+        const SizedBox(height: 16),
+        SectionCard(
+          title: 'Detalle de consumo / Bodega',
+          icon: Icons.inventory_2_outlined,
+          child: TicketWarehouseSection(ticket: ticket),
+        ),
+        const SizedBox(height: 16),
+        SectionCard(
+          title: 'Soporte externo',
+          icon: Icons.support_agent_outlined,
+          child: TicketExternalSupportSection(ticket: ticket),
+        ),
         const SizedBox(height: 16),
         SectionCard(
           title: 'Evidencias (${data.adjuntos.length})',
@@ -1477,7 +1491,7 @@ class _ActionBar extends StatelessWidget {
               ),
               onPressed: busy ? null : () => onConformity(true),
               icon: const Icon(Icons.verified_rounded),
-              label: const Text('Confirmar solución'),
+              label: const Text('Confirmar soluciÃ³n'),
             ),
           );
           actions.add(
@@ -1521,7 +1535,7 @@ class _ActionBar extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: busy ? null : onNote,
             icon: const Icon(Icons.sticky_note_2_outlined),
-            label: const Text('Nota técnica'),
+            label: const Text('Nota tÃ©cnica'),
           ),
         );
       }
@@ -1539,7 +1553,7 @@ class _ActionBar extends StatelessWidget {
                         children: [
                           ListTile(
                             leading: const Icon(Icons.photo_library_outlined),
-                            title: const Text('Seleccionar de galería'),
+                            title: const Text('Seleccionar de galerÃ­a'),
                             onTap: () {
                               Navigator.of(sheetContext).pop();
                               onAttach(PhotoSource.gallery);
@@ -1548,7 +1562,7 @@ class _ActionBar extends StatelessWidget {
                           if (PhotoPickerService.supportsCamera)
                             ListTile(
                               leading: const Icon(Icons.photo_camera_outlined),
-                              title: const Text('Tomar foto con cámara'),
+                              title: const Text('Tomar foto con cÃ¡mara'),
                               onTap: () {
                                 Navigator.of(sheetContext).pop();
                                 onAttach(PhotoSource.camera);

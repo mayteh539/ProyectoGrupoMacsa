@@ -50,7 +50,7 @@ ExportDocument buildExternalSupportExportDocument({
               ExportCell.text(_v(p.contacto)),
               ExportCell.text(_v(p.telefono)),
               ExportCell.text(_v(p.correo)),
-              ExportCell.text(_v(p.horarioUtc6)),
+              ExportCell.text(_v(formatHorarioSoporteExterno(p.horarioUtc6))),
               ExportCell.text(p.estado.label),
               ExportCell.text(formatFecha(p.fechaRegistro)),
               ExportCell.text(p.fechaBajaIso == null ? '—' : formatFecha(p.fechaBajaIso)),

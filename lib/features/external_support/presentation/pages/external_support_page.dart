@@ -243,7 +243,7 @@ class _ExternalSupportPageState extends ConsumerState<ExternalSupportPage> {
                     controller: horarioCtrl,
                     decoration: const InputDecoration(
                       labelText: 'Horario de referencia (UTC-6)',
-                      hintText: 'Ej. Lun-Vie 8:00 a. m. - 5:00 p. m. (UTC-6)',
+                      hintText: 'Ej. 08:00 a. m. - 05:00 p. m. (UTC-6)',
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -611,9 +611,7 @@ class _ProvidersSectionState extends State<_ProvidersSection> {
                       ),
                       _InfoChip(
                         icon: Icons.schedule_outlined,
-                        label: p.horarioUtc6.isEmpty
-                            ? 'Horario: — (UTC-6)'
-                            : '${p.horarioUtc6} (UTC-6)',
+                        label: 'Horario: ${formatHorarioSoporteExterno(p.horarioUtc6)}',
                       ),
                     ],
                   ),

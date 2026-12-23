@@ -226,19 +226,27 @@ class HondurasClockHeader extends StatelessWidget {
         ? 'Honduras · UTC-6'
         : 'Hora oficial de Honduras · UTC-6';
 
-    return Material(
+    return ColoredBox(
       color: AppTheme.scaffoldBackground,
       child: SafeArea(
         bottom: false,
         child: Container(
+          width: double.infinity,
           constraints: BoxConstraints(
             minHeight: compact ? compactHeight : wideHeight,
           ),
-          padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 20),
+          padding: EdgeInsets.fromLTRB(
+            compact ? 12 : 20,
+            compact ? 4 : 6,
+            compact ? 12 : 20,
+            compact ? 4 : 6,
+          ),
           decoration: const BoxDecoration(
+            color: AppTheme.scaffoldBackground,
             border: Border(bottom: BorderSide(color: AppTheme.border)),
           ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Icon(
                 Icons.public_rounded,
@@ -246,8 +254,7 @@ class HondurasClockHeader extends StatelessWidget {
                 color: AppTheme.secondary,
               ),
               const SizedBox(width: 6),
-              Flexible(
-                flex: 1,
+              Expanded(
                 child: Text(
                   label,
                   maxLines: 1,
@@ -262,12 +269,15 @@ class HondurasClockHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              Flexible(
-                flex: 2,
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: compact ? 190 : 260),
                 child: Align(
                   alignment: Alignment.centerRight,
-                  heightFactor: 1,
-                  child: HondurasClock(compact: compact, plain: true),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: HondurasClock(compact: compact, plain: true),
+                  ),
                 ),
               ),
             ],

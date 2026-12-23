@@ -48,10 +48,13 @@ class _MacsaTicketsAppState extends ConsumerState<MacsaTicketsApp> {
 
         return Column(
           children: [
-            const HondurasClockHeader(),
+            const Material(
+              color: AppTheme.scaffoldBackground,
+              child: HondurasClockHeader(),
+            ),
             Expanded(
-              // El encabezado ya respeto el safe area superior: se evita
-              // duplicar el margen de la barra de estado en las paginas.
+              // El encabezado ya respetó el safe area superior: se evita
+              // duplicar el margen de la barra de estado en las páginas.
               child: MediaQuery.removePadding(
                 context: context,
                 removeTop: true,

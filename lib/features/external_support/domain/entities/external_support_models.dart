@@ -32,6 +32,57 @@ enum ExternalEscalationStatus {
   }
 }
 
+/// Formatea el horario de soporte para mostrarlo legible (Honduras UTC-6).
+/// Acepta texto libre, horas 24h (17:00) o números legacy (5.00 / 5:00).
+String formatHorarioSoporteExterno(String? raw) {
+  final v = (raw ?? '').trim();
+  if (v.isEmpty) return '—';
+  final lower = v.toLowerCase();
+  final hasUtc = lower.contains('utc');
+  final hasMeridiem =
+      lower.contains('a. m') || lower.contains('p. m') || lower.contains('am') || lower.contains('pm');
+
+  String fmtHm(int h, int m) {
+    final hour24 = h.clamp(0, 23);
+    final min = m.clamp(0, 59);
+    // Heurística de negocio: 1:00-6:59 se interpretan como p. m. (cierre típico)
+    // cuando vienen como número aislado sin am/pm explícito.
+    final adjusted =
+        (hour24 >= 1 && hour24 <= 6 && !hasMeridiem) ? hour24 + 12 : hour24;
+    final hour12 = adjusted % 12 == 0 ? 12 : adjusted % 12;
+    final mer = adjusted < 12 ? 'a. m.' : 'p. m.';
+    return '${hour12.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')} $mer';
+  }
+
+  final single = RegExp(r'^(\d{1,2})(?:[:\.](\d{2}))?$');
+  final range = RegExp(
+    r'^(\d{1,2})(?:[:\.](\d{2}))?\s*(?:a\.?\s*m\.?|p\.?\s*m\.?)?\s*[-–]\s*(\d{1,2})(?:[:\.](\d{2}))?\s*(?:a\.?\s*m\.?|p\.?\s*m\.?)?$',
+    caseSensitive: false,
+  );
+
+  final r = range.firstMatch(v);
+  if (r != null && !hasMeridiem) {
+    final h1 = int.parse(r.group(1)!);
+    final m1 = int.tryParse(r.group(2) ?? '0') ?? 0;
+    final h2 = int.parse(r.group(3)!);
+    final m2 = int.tryParse(r.group(4) ?? '0') ?? 0;
+    final formatted = '${fmtHm(h1, m1)} - ${fmtHm(h2, m2)}';
+    return hasUtc ? formatted : '$formatted (UTC-6)';
+  }
+
+  final s = single.firstMatch(v);
+  if (s != null) {
+    final h = int.parse(s.group(1)!);
+    final m = int.tryParse(s.group(2) ?? '0') ?? 0;
+    final formatted = fmtHm(h, m);
+    return hasUtc ? formatted : '$formatted (UTC-6)';
+  }
+
+  // Texto libre (ya legible, p. ej. "Lun-Vie 8:00 a. m. - 5:00 p. m."): asegurar UTC-6.
+  if (hasUtc) return v;
+  return '$v (UTC-6)';
+}
+
 class ExternalProviderSystem {
   const ExternalProviderSystem({
     required this.id,
